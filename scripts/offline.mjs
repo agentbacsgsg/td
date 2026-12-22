@@ -20,6 +20,6 @@ for (const name of ['phaser/LICENSE.md', '@fontsource/jersey-10/LICENSE']) {
   html += '\n<!--\n' + (await read('node_modules/' + name)) + '\n-->'
 }
 await mkdir('private', { recursive: true })
-const output = 'private/Briarwatch-squads.html'
+const output = 'private/Briarwatch-buffs.html'
 await writeFile(output, html)
 console.log(output)

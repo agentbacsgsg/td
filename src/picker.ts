@@ -1,3 +1,4 @@
+import { stats } from './roster'
 import { portrait } from './art'
 import { roster, type Character } from './roster'
 import { rosterTooSmallMessage, SQUAD_SIZE, SquadSelection } from './squad'
@@ -66,12 +67,16 @@ function guardTouchActivation(root: HTMLElement) {
   root.addEventListener('pointercancel', (event) => {
     if (event.pointerType === 'touch') blocked = true
   })
-  root.addEventListener('click', (event) => {
-    if (blocked && event.detail > 0) {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-    }
-  }, { capture: true })
+  root.addEventListener(
+    'click',
+    (event) => {
+      if (blocked && event.detail > 0) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    },
+    { capture: true },
+  )
 }
 
 export function setupPicker(
@@ -116,7 +121,8 @@ export function setupPicker(
       </div>
     </div>
   `
-  const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    root.querySelector<T>(selector)!
   const cardsGroup = find('.picker-roster')
   const slotsGroup = find('.picker-slots')
   const count = find('.picker-count')
@@ -132,8 +138,8 @@ export function setupPicker(
     portrait(detailsArt, character.id)
     detailsName.textContent = character.name
     detailsRole.textContent = `${character.role} · ${character.cost} gold`
-    detailsStats.textContent = `Damage ${character.damage} · Range ${character.range} · ${character.interval}s per attack`
-    detailsAbility.textContent = character.locked ? 'Locked' : character.ability
+    detailsStats.textContent = stats(character)
+    detailsAbility.textContent = (character.locked ? 'Locked · ' : '') + character.ability
   }
 
   const cards = roster.map((character) => {
@@ -153,7 +159,10 @@ export function setupPicker(
     const cost = document.createElement('span')
     cost.className = 'picker-cost'
     cost.textContent = `${character.cost} gold`
-    card.setAttribute('aria-label', `${character.name}, ${character.cost} gold${character.locked ? ', locked' : ''}`)
+    card.setAttribute(
+      'aria-label',
+      `${character.name}, ${character.cost} gold${character.locked ? ', locked' : ''}`,
+    )
     card.append(art, label, cost)
     card.addEventListener('focus', () => showDetails(character))
     card.addEventListener('click', () => {
@@ -199,14 +208,18 @@ export function setupPicker(
       const selected = selection.ids.includes(character.id)
       card.setAttribute('aria-pressed', String(selected))
       card.toggleAttribute('data-locked', character.locked)
-      card.toggleAttribute('data-unavailable', character.locked || (!selected && selection.count === SQUAD_SIZE))
+      card.toggleAttribute(
+        'data-unavailable',
+        character.locked || (!selected && selection.count === SQUAD_SIZE),
+      )
     })
     slots.forEach(({ slot, canvas }, index) => {
       const character = byId.get(selection.ids[index])
       slot.toggleAttribute('data-filled', Boolean(character))
-      slot.setAttribute('aria-label', character
-        ? `Slot ${index + 1}, remove ${character.name}`
-        : `Slot ${index + 1}, empty`)
+      slot.setAttribute(
+        'aria-label',
+        character ? `Slot ${index + 1}, remove ${character.name}` : `Slot ${index + 1}, empty`,
+      )
       if (character && canvas.dataset.id !== character.id) {
         portrait(canvas, character.id)
         canvas.dataset.id = character.id
@@ -215,7 +228,10 @@ export function setupPicker(
   }
 
   bindGroup(cardsGroup, cards)
-  bindGroup(slotsGroup, slots.map(({ slot }) => slot))
+  bindGroup(
+    slotsGroup,
+    slots.map(({ slot }) => slot),
+  )
   guardTouchActivation(root)
   start.addEventListener('click', () => {
     const ids = selection.start()
@@ -234,8 +250,8 @@ export function setupPicker(
   return () => {
     selection.open()
     render()
-    cards.forEach((card, index) => card.tabIndex = index === 0 ? 0 : -1)
-    slots.forEach(({ slot }, index) => slot.tabIndex = index === 0 ? 0 : -1)
+    cards.forEach((card, index) => (card.tabIndex = index === 0 ? 0 : -1))
+    slots.forEach(({ slot }, index) => (slot.tabIndex = index === 0 ? 0 : -1))
     find('.picker-roster-scroll').scrollTop = 0
     if (cards[0]) cards[0].focus({ preventScroll: true })
     else start.focus()

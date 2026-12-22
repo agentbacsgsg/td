@@ -7,8 +7,64 @@ const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
 drawIcons()
 import { setupPicker } from './picker'
-import { type Character } from './roster'
+import { stats, type Character } from './roster'
 
+const modifiers: Record<string, string> = {
+  Armor: '40% less physical damage',
+  'Magic resist': '40% less magic damage',
+  Speed: '35% faster movement',
+  Health: '50% more health',
+  Horde: 'Double the enemies',
+}
+function drawEffects(c: CanvasRenderingContext2D, game: Game) {
+  for (const effect of game.effects) {
+    const { kind, x, y, radius, life } = effect
+    const color = {
+      charge: '#ffbd5d',
+      blast: '#ff682c',
+      oil: '#393572',
+      pull: '#8136d3',
+      strike: '#ffd231',
+    }[kind]
+    c.save()
+    c.beginPath()
+    c.arc(x, y, radius, 0, 2 * Math.PI)
+    c.fillStyle = color + (kind === 'charge' ? '33' : '88')
+    c.strokeStyle = color
+    c.lineWidth = 3
+    if (kind === 'charge') c.setLineDash([6, 5])
+    c.fill()
+    c.stroke()
+    if (kind === 'charge') {
+      c.fillStyle = '#342038'
+      c.fillRect(x - 10, y - 7, 20, 14)
+      c.fillStyle = life % 0.4 < 0.2 ? '#ff5050' : '#fff8cd'
+      c.fillRect(x - 6, y - 3, 12, 6)
+    } else if (kind === 'pull') {
+      c.fillStyle = '#221438'
+      c.beginPath()
+      c.arc(x, y, 14, 0, Math.PI * 2)
+      c.fill()
+      c.strokeStyle = '#ffcaff'
+      for (let i = 1; i < 5; i++) {
+        c.beginPath()
+        c.arc(x, y, 18 * i, i + life * 8, i + life * 8 + 4)
+        c.stroke()
+      }
+    } else if (kind === 'oil') {
+      c.fillStyle = '#98e8eb'
+      for (let i = 1; i <= 12; i++) {
+        c.fillRect(x + Math.cos(i * 2) * radius * 0.72, y + Math.sin(i * 2) * radius * 0.65, 5, 3)
+      }
+    } else {
+      c.fillStyle = '#fff19c'
+      for (let i = 0; i < 16; i++) {
+        c.fillRect(x + Math.cos(i) * radius * 0.7, y + Math.sin(i) * radius * 0.7, 7, 7)
+      }
+    }
+    c.restore()
+  }
+}
 function show(id: string) {
   for (const screen of ['home', 'picker', 'battle']) el(screen).hidden = screen !== id
   window.scrollTo(0, 0)
@@ -32,6 +88,8 @@ class Battle extends Phaser.Scene {
     el('cost').textContent = String(unit.cost)
     el('name').textContent = unit.name
     el('role').textContent = unit.role
+    el('stats').textContent = stats(unit)
+    el('ability').textContent = unit.ability
     for (const item of el('lineup').querySelectorAll('button')) {
       item.setAttribute('aria-pressed', String(item.dataset.id === unit.id))
     }
@@ -90,7 +148,7 @@ class Battle extends Phaser.Scene {
     })
     button('start').onclick = () => {
       this.until = 0
-      this.run.startWave()
+      if (!this.paused) this.run.startWave()
     }
     button('speed').onclick = () => (this.speed = 3 - this.speed)
     button('pause').onclick = () => (this.paused = !this.paused)
@@ -142,13 +200,20 @@ class Battle extends Phaser.Scene {
   update(time: number, delta: number) {
     if (el('battle').hidden) return
     const g = this.run
-    if (!this.paused && !this.finished) g.update((Math.min(delta, 100) * this.speed) / 1000)
+    if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)
+    drawEffects(c, g)
     for (const t of g.towers) {
       c.fillStyle = '#33553c88'
       c.fillRect(t.x - 14, t.y + 7, 29, 7)
       sprite(c, figure(t.unit.id), t.x - 16, t.y - 20, 2)
+      if (t.reload > 0) {
+        c.fillStyle = '#24182f'
+        c.fillRect(t.x - 15, t.y + 14, 30, 5)
+        c.fillStyle = '#ffe987'
+        c.fillRect(t.x - 14, t.y + 15, 28 * (1 - t.reload / 2), 3)
+      }
     }
     for (const e of g.enemies) {
       const x = Math.round(e.x),
@@ -156,6 +221,12 @@ class Battle extends Phaser.Scene {
       c.fillStyle = '#90503188'
       c.fillRect(x - 10, y + 5, 20, 5)
       sprite(c, slime, x - 11, y - 11 - Math.round(Math.abs(Math.sin((x + y) / 14)) * 4), 2)
+      if (e.burn > 0) {
+        c.fillStyle = '#ff592d'
+        c.fillRect(x - 5, y - 31, 10, 10)
+        c.fillStyle = '#ffe158'
+        c.fillRect(x - 2, y - 34, 4, 11)
+      }
       c.fillStyle = '#322339'
       c.fillRect(x - 12, y - 22, 24, 5)
       c.fillStyle = e.duration > 0 ? '#98fcff' : '#f66'
@@ -186,19 +257,24 @@ class Battle extends Phaser.Scene {
     const write = (id: string, value: string | number) => {
       if (el(id).textContent !== String(value)) el(id).textContent = String(value)
     }
-    write('wave', g.wave + ' / ' + WAVES)
+    const ready = g.phase === 'ready'
+    write('wave', (ready ? g.wave + 1 : g.wave) + ' / ' + WAVES)
+    write('buff', (ready ? 'Up next · ' : '') + g.buff)
+    write('buffInfo', modifiers[g.buff])
     write('gold', g.gold)
     write('lives', g.lives)
     write('speed', this.speed + '×')
     write('pause', this.paused ? 'Resume' : 'Pause')
-    button('pause').disabled = this.finished || g.phase === 'ready'
-    button('start').disabled = g.phase !== 'ready'
+    button('pause').disabled = this.finished || !g.wave
+    button('start').disabled = !ready || this.paused
     write(
       'start',
       this.finished
         ? 'Run over'
         : g.phase === 'ready'
-          ? '▶  Start wave ' + (g.wave + 1)
+          ? g.wave
+            ? 'Start now · ' + Math.ceil(g.countdown) + 's'
+            : '▶ Start wave 1'
           : 'Wave in progress',
     )
     write(
@@ -209,7 +285,7 @@ class Battle extends Phaser.Scene {
           ? this.notice
           : g.gold < this.selected.cost
             ? 'Defeat slimes to earn gold for more defenders.'
-            : 'Tap grass to deploy. ' + this.selected.ability,
+            : 'Tap grass to deploy.',
     )
     el('overlay').hidden = !this.paused && !this.finished
     write('message', this.paused ? 'Paused' : g.phase === 'won' ? 'Victory!' : 'Defeat')
