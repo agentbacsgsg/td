@@ -6,7 +6,7 @@ Build a browser-based pixel-art tower defense game for friends. Keep deployment 
 
 ## Architecture and Verification
 
-Use Phaser, TypeScript, Vite, and Vitest. Separate simulation from rendering. Define characters as data. Use `src/`, `tests/*.test.ts`, and `public/assets/`. Use two spaces, PascalCase classes, and camelCase functions and variables. Add regression tests for fixes. Document and verify setup and commands when scaffolding the game.
+Use Phaser, TypeScript, Vite, and Vitest. Separate simulation from rendering. Define characters as data. Use `src/`, `tests/*.test.ts`, and `public/assets/`. Use two spaces, PascalCase classes, and camelCase functions and variables. Add regression tests for fixes. Run checks locally. Keep GitHub Actions disabled to conserve minutes.
 
 Use focused imperative commits. PRs should explain changes, link issues, report checks, and show visible changes with screenshots.
 

@@ -8,6 +8,7 @@ This repository contains the design and contributor guides. There is no playable
 
 ## Project guides
 
+- [Working specification](docs/SPEC.md) lists acceptance criteria and collaboration boundaries.
 - [Game design](docs/GAME_DESIGN.md) describes the core loop and squad choices.
 - [Architecture](docs/ARCHITECTURE.md) covers the planned Phaser, TypeScript, Vite, and Vitest stack.
 - [Roadmap](docs/ROADMAP.md) lays out playable milestones.
