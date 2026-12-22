@@ -41,7 +41,7 @@ export const roster: Character[] = [
   },
   {
     id: 'C',
-    name: 'Diddy',
+    name: 'Piddy',
     role: 'Oil thrower',
     type: 'Magic',
     cost: 40,
@@ -55,7 +55,7 @@ export const roster: Character[] = [
   },
   {
     id: 'D',
-    name: 'Stephen Hawking',
+    name: 'Stephen',
     role: 'Gravity scholar',
     type: 'Magic',
     cost: 50,
@@ -83,7 +83,7 @@ export const roster: Character[] = [
   },
   {
     id: 'F',
-    name: 'Yip Kai-foon',
+    name: 'AK King',
     role: 'Twin rifleman',
     type: 'Physical',
     cost: 60,
@@ -109,7 +109,7 @@ export const roster: Character[] = [
   },
   {
     id: 'H',
-    name: 'Donald Trump',
+    name: 'Ronald Trump',
     role: 'Air commander',
     type: 'Physical',
     cost: 90,
