@@ -2,7 +2,7 @@ import { enemyStats } from './enemies'
 import { maps } from './maps'
 import { rewardBonus } from './rewards'
 import { roster } from './roster'
-import { WAVES, type RunSnapshot } from './simulation'
+import { WAVES, type Game, type RunSnapshot } from './simulation'
 import { SQUAD_SIZE } from './squad'
 import { targetingModes } from './targeting'
 import { MAX_LEVEL } from './upgrades'
@@ -125,7 +125,6 @@ export type SavedRun = { status: 'none' | 'unreadable' } | { status: 'found'; ru
 
 // Reading localStorage can itself throw, so the store asks for it on every call.
 export class RunStore {
-  private last = ''
   constructor(private readonly storage: () => Storage) {}
 
   load(): SavedRun {
@@ -142,10 +141,10 @@ export class RunStore {
   // False when the run could not be stored.
   save(snapshot: RunSnapshot): boolean {
     const text = encodeRun(snapshot)
-    if (text === this.last) return true
     try {
-      this.storage().setItem(key, text)
-      this.last = text
+      const storage = this.storage()
+      // Another tab may have removed or replaced the save, so compare with what is really there.
+      if (storage.getItem(key) !== text) storage.setItem(key, text)
       return true
     } catch {
       return false
@@ -165,11 +164,40 @@ export class RunStore {
   }
 
   clear() {
-    this.last = ''
     try {
       this.storage().removeItem(key)
     } catch {
       // Nothing was saved if storage is blocked.
     }
+  }
+}
+
+// Ties the run being played to the save slot, which other tabs share. A run removes the save once,
+// when it finishes or is abandoned. After that it no longer touches storage.
+export class RunSaver {
+  private run?: Game
+  constructor(private readonly store: RunStore) {}
+
+  begin(run: Game) {
+    this.run = run
+  }
+
+  // False when the run could not be stored.
+  save(): boolean {
+    const { run } = this
+    if (!run) return true
+    if (run.phase === 'won' || run.phase === 'lost') {
+      this.end()
+      return true
+    }
+    // An untouched run is not worth resuming, but the player should still hear about storage.
+    const started = run.wave > 0 || run.stats.defenders.length > 0
+    return started ? this.store.save(run.snapshot()) : this.store.writable()
+  }
+
+  end() {
+    if (!this.run) return
+    this.run = undefined
+    this.store.clear()
   }
 }

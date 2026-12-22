@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { maps } from '../src/maps'
 import { copyName } from '../src/panel'
 import { member, roster } from '../src/roster'
-import { decodeRun, encodeRun, RunStore, SAVE_VERSION } from '../src/save'
+import { decodeRun, encodeRun, RunSaver, RunStore, SAVE_VERSION } from '../src/save'
 import { Game } from '../src/simulation'
 import { summarize } from '../src/stats'
 import { targetingModes } from '../src/targeting'
@@ -342,4 +342,105 @@ test('storage with room for a small write but not a run is reported', () => {
   const store = new RunStore(() => storage)
   expect(store.writable()).toBe(true)
   expect(store.save(snapshot())).toBe(false)
+})
+
+// Two tabs of the game, each with its own run, share one storage.
+function tabs() {
+  const storage = memory()
+  const open = (seed: number) => {
+    const store = new RunStore(() => storage)
+    const saver = new RunSaver(store)
+    const game = new Game(ids, seed)
+    game.place(256, 288, member('A'))
+    saver.begin(game)
+    return { store, saver, game }
+  }
+  const stored = () => {
+    const found = new RunStore(() => storage).load()
+    return found.status === 'found' ? found.run.rewardSeed : found.status
+  }
+  return { storage, open, stored }
+}
+
+test.each(['won', 'lost'] as const)('a %s run removes its save once and then leaves storage alone', (end) => {
+  const { storage, open, stored } = tabs()
+  const first = open(1)
+  first.saver.save()
+  first.game.phase = end
+  first.saver.save()
+  expect(stored()).toBe('none')
+  const second = open(2)
+  second.saver.save()
+  const touched: string[] = []
+  const { getItem, setItem, removeItem } = storage
+  storage.setItem = (key, value) => (touched.push('set'), setItem(key, value))
+  storage.removeItem = (key) => (touched.push('remove'), removeItem(key))
+  storage.getItem = (key) => (touched.push('get'), getItem(key))
+  // The timer, leaving the page and Play again.
+  first.saver.save()
+  first.saver.save()
+  first.saver.end()
+  expect(touched).toEqual([])
+  expect(stored()).toBe(2)
+})
+
+test('restarting mid-run removes the save once', () => {
+  const { open, stored } = tabs()
+  const first = open(1)
+  first.saver.save()
+  first.saver.end()
+  expect(stored()).toBe('none')
+  const second = open(2)
+  second.saver.save()
+  // Choosing a squad again from the home screen.
+  first.saver.end()
+  first.saver.save()
+  expect(stored()).toBe(2)
+})
+
+test('a tab without a run removes nothing', () => {
+  const { storage, open, stored } = tabs()
+  open(1).saver.save()
+  const idle = new RunSaver(new RunStore(() => storage))
+  expect(idle.save()).toBe(true)
+  idle.end()
+  expect(stored()).toBe(1)
+})
+
+test('a live run is saved again after another tab removes or replaces it', () => {
+  const { open, stored } = tabs()
+  const first = open(1)
+  const second = open(2)
+  // Nothing in either run changes between these saves.
+  first.saver.save()
+  second.store.clear()
+  first.saver.save()
+  expect(stored()).toBe(1)
+  second.saver.save()
+  expect(stored()).toBe(2)
+  first.saver.save()
+  expect(stored()).toBe(1)
+})
+
+test('a live run comes back after another run finishes', () => {
+  const { open, stored } = tabs()
+  const first = open(1)
+  const second = open(2)
+  second.saver.save()
+  first.game.phase = 'lost'
+  first.saver.save()
+  expect(stored()).toBe('none')
+  second.saver.save()
+  expect(stored()).toBe(2)
+})
+
+test('an unchanged run is not written again', () => {
+  const { storage, open } = tabs()
+  const { saver } = open(1)
+  let writes = 0
+  const write = storage.setItem
+  storage.setItem = (key, value) => (writes++, write(key, value))
+  saver.save()
+  saver.save()
+  expect(writes).toBe(1)
 })

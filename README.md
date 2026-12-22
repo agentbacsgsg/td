@@ -16,7 +16,7 @@ Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run
 6. Defeat a boss and finish its wave to choose one of three rewards. The countdown waits for your choice. Open the reward summary below the lineup to review your picks.
 7. Clear wave five with lives remaining to win. Restart or Play again returns to the picker with your previous squad and map selected. Gold, lives, defenders and bonuses reset.
 8. Victory or defeat adds a run report at the bottom of the screen: run totals, then each deployed copy with damage, kills, damage per second, damage per gold and crowd control. Sold copies stay listed. Tap **See run report** to jump to it.
-9. An unfinished run is saved on this device about twice a second. Reopen the page to resume it or discard it. A resumed run is paused, and a pending reward choice opens again with the same offers. Finishing or restarting removes the save. If the browser blocks storage, the game says so and keeps running.
+9. An unfinished run is handed to the browser to save about twice a second. Reopen the page to resume it or discard it. A resumed run is paused, and a pending reward choice opens again with the same offers. Finishing or restarting removes the save. If the browser blocks storage, the game says so and keeps running.
 
 ![Defenders in combat](docs/preview.png)
 

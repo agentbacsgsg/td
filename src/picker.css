@@ -470,6 +470,7 @@
 }
 #atlas::backdrop { background: #080c1ace; }
 #atlas h2 { font-size: 42px; }
+#closeAtlas { min-height: 44px; }
 #routes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -488,4 +489,8 @@
   #routes { grid-template-columns: 1fr; }
   #routes button { display: flex; align-items: center; gap: 12px; font-size: 23px; }
   #routes canvas { width: 52%; margin: 0; }
+}
+@media (max-width: 360px) {
+  #routes button { gap: 8px; font-size: 21px; }
+  #routes canvas { width: 44%; }
 }

@@ -4,7 +4,7 @@ import { drawFoe, previewWave } from './foes'
 import Phaser from 'phaser'
 import { upgradeFor } from './upgrades'
 import { Game, WAVES, type Tower } from './simulation'
-import { RunStore } from './save'
+import { RunSaver, RunStore } from './save'
 import { targetingModes, type Targeting } from './targeting'
 import { summarize } from './stats'
 import { renderReport } from './report'
@@ -145,6 +145,7 @@ class Battle extends Phaser.Scene {
   private sale = new Confirmation()
   private upgradedAt = -Infinity
   private store = new RunStore(() => window.localStorage)
+  private saver = new RunSaver(this.store)
   private saveAt = 0
   private savedPhase?: Game['phase']
   private resumedSquad?: string[]
@@ -155,14 +156,7 @@ class Battle extends Phaser.Scene {
     if (el('battle').hidden) return
     this.saveAt = performance.now() + 500
     this.savedPhase = this.run.phase
-    if (this.finished) {
-      this.store.clear()
-      this.showSaveWarning(false)
-      return
-    }
-    // An untouched run is not worth resuming, but the player should still hear about storage.
-    const started = this.run.wave > 0 || this.run.stats.defenders.length > 0
-    this.showSaveWarning(!(started ? this.store.save(this.run.snapshot()) : this.store.writable()))
+    this.showSaveWarning(!this.saver.save())
   }
 
   private showSaveWarning(failed: boolean) {
@@ -344,8 +338,9 @@ class Battle extends Phaser.Scene {
     const enter = () => {
       show('battle')
       this.scale.refresh()
-      // Focus only lands on a visible button, so draw the overlay before the next frame does.
+      // Focus only lands on a visible, enabled button, so draw these before the next frame does.
       this.showOverlay()
+      this.showStart()
       // A reward dialog returns focus to where it was. Start is disabled under it, so use the lineup.
       const target = this.paused ? button('again')
         : this.run.phase === 'reward' ? el('lineup').querySelector('button')!
@@ -368,7 +363,7 @@ class Battle extends Phaser.Scene {
     this.setupTargeting()
     this.setupSelling()
     const choose = () => {
-      this.store.clear()
+      this.saver.end()
       show('picker')
       open(this.resumedSquad)
     }
@@ -506,6 +501,7 @@ class Battle extends Phaser.Scene {
     const { map } = run
     this.terrain = this.terrains[maps.indexOf(map)]
     this.run = run
+    this.saver.begin(run)
     this.saveAt = 0
     this.showSaveWarning(false)
     el('location').textContent = '✦ ' + map.name
@@ -688,17 +684,7 @@ class Battle extends Phaser.Scene {
     write('pause', this.paused ? 'Resume' : 'Pause')
     // A resumed run is paused even before the first wave.
     button('pause').disabled = this.finished || (!g.wave && !this.paused)
-    button('start').disabled = g.phase !== 'ready' || this.paused
-    write(
-      'start',
-      this.finished
-        ? 'Run over'
-        : g.phase === 'ready'
-          ? g.wave
-            ? 'Start now · ' + Math.ceil(g.countdown) + 's'
-            : '▶ Start wave 1'
-          : 'Wave in progress',
-    )
+    this.showStart()
     write(
       'hint',
       this.finished
@@ -711,6 +697,25 @@ class Battle extends Phaser.Scene {
     )
     this.showOverlay()
     this.showReport()
+  }
+
+  private showStart() {
+    const g = this.run
+    const start = button('start')
+    const disabled = g.phase !== 'ready' || this.paused
+    // A disabled button loses focus. Pass it to Pause, which is enabled once a wave has started.
+    if (disabled && document.activeElement === start) button('pause').focus({ preventScroll: true })
+    start.disabled = disabled
+    write(
+      'start',
+      this.finished
+        ? 'Run over'
+        : g.phase === 'ready'
+          ? g.wave
+            ? 'Start now · ' + Math.ceil(g.countdown) + 's'
+            : '▶ Start wave 1'
+          : 'Wave in progress',
+    )
   }
 
   private showOverlay() {
