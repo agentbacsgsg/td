@@ -1,14 +1,16 @@
 # TD
 
-**Briarwatch** is a single-player pixel-art tower defense prototype. Deploy Rowan on the grass, defend Mosswood Pass against five waves of slimes, and spend gold from kills on more archers. The six-character squad system is planned for a later milestone.
+**Briarwatch** is a single-player pixel-art tower defense prototype. Choose six different defenders from seven available placeholders. Mix frost, splash and ranged attacks to keep slimes away from the castle across five waves.
 
-![Briarwatch gameplay](docs/preview.png)
+![Choose a squad](docs/squads.png)
 
 ## Play locally
 
-Use Node.js 22.12 or newer in the 22.x line and npm. From the repository root, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite.
+Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. For a standalone Windows copy, run `npm run offline` and open `private/Briarwatch-squads.html` in a browser.
 
-Place two archers near bends in the road, then choose **Start wave**. Hover to preview range. Click or tap to deploy before or during a wave. Each escaped slime costs one life. Clear the last wave with at least one life to win. Use the controls below the map to pause during combat, toggle double speed or restart.
+Pick six cards and start the run. Select a defender below the map or press 1–6. Click or tap grass to spend gold on a deployment. You can place multiple copies. Try Rowan near two bends, then start the wave. Every escape costs a life. Kill slimes to fund more defenders. Use Restart or Play again to revisit your squad. The previous six stay selected until you reload or close the page.
+
+![Defenders in combat](docs/preview.png)
 
 ## Local checks
 
@@ -21,6 +23,7 @@ Keep GitHub Actions disabled. Include local results and browser checks in each p
 ## Project guides
 
 - [Working specification](docs/SPEC.md) lists acceptance criteria and collaboration boundaries.
+- [Squad flow](docs/SQUAD.md) covers selection and input rules.
 - [Game design](docs/GAME_DESIGN.md) describes the core loop and squad choices.
 - [Architecture](docs/ARCHITECTURE.md) covers the planned Phaser, TypeScript, Vite, and Vitest stack.
 - [Roadmap](docs/ROADMAP.md) lays out playable milestones.

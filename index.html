@@ -7,35 +7,47 @@
   </head>
   <body>
     <main>
-      <header>
-        <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
-        <div class="stat"><canvas id="heart"></canvas><span id="lives"></span></div>
-        <div class="stat"><canvas id="coin"></canvas><span id="gold"></span></div>
-        <div class="stat"><canvas id="flag"></canvas>Wave <span id="wave"></span></div>
-      </header>
-      <section>
-        <div id="board" aria-label="Forest battlefield">
-          <div id="overlay" hidden>
-            <h2 id="message"></h2>
-            <button id="again">Play again</button>
-          </div>
+      <div id="home" hidden>
+        <canvas id="cover" width="400" height="240"></canvas>
+        <div>
+          <h1>Briarwatch</h1>
+          <button id="choose">Choose squad</button>
         </div>
-        <aside>
-          <small>YOUR DEFENDER</small>
-          <div id="portrait"><canvas id="hero"></canvas></div>
-          <div class="row">
-            Rowan <strong><canvas id="price"></canvas><span id="cost"></span></strong>
+      </div>
+      <div id="picker" hidden></div>
+      <div id="battle" hidden>
+        <header>
+          <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
+          <div class="stat"><canvas id="heart"></canvas><span id="lives"></span></div>
+          <div class="stat"><canvas id="coin"></canvas><span id="gold"></span></div>
+          <div class="stat"><canvas id="flag"></canvas>Wave <span id="wave"></span></div>
+        </header>
+        <section>
+          <div id="board" aria-label="Forest battlefield">
+            <div id="overlay" hidden>
+              <h2 id="message"></h2>
+              <button id="again">Play again</button>
+            </div>
           </div>
-          <p>Forest archer</p>
-          <div class="hint" id="hint" role="status"></div>
-          <button id="start"></button>
-        </aside>
-      </section>
-      <footer>
-        <span>✦ &nbsp; Mosswood Pass</span>
-        <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
-        <button id="reset">Restart</button>
-      </footer>
+          <aside>
+            <small>YOUR DEFENDER</small>
+            <div id="portrait"><canvas id="hero"></canvas></div>
+            <div class="row">
+              <span id="name"></span>
+              <strong><canvas id="price"></canvas><span id="cost"></span></strong>
+            </div>
+            <p id="role"></p>
+            <div class="hint" id="hint" role="status"></div>
+            <button id="start"></button>
+          </aside>
+        </section>
+        <div id="lineup" role="group" aria-label="Deploy a defender"></div>
+        <footer>
+          <span>✦ &nbsp; Mosswood Pass</span>
+          <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
+          <button id="reset">Restart</button>
+        </footer>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

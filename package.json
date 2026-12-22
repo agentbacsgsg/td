@@ -6,15 +6,16 @@
     "dev": "vite",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "offline": "npm run build && node scripts/offline.mjs"
   },
   "dependencies": {
-    "phaser": "^3.90.0",
-    "@fontsource/jersey-10": "^5.2.5"
+    "@fontsource/jersey-10": "^5.2.5",
+    "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "typescript": "^5.9.0",
     "vite": "^7.3.0",
-    "vitest": "^4.0.0",
-    "typescript": "^5.9.0"
+    "vitest": "^4.0.0"
   }
 }

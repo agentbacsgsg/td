@@ -12,9 +12,13 @@ Briarwatch is a working title. Build a single-player browser tower defense game 
 4. Support pause, resume, normal and double speed. Win after clearing wave five with lives left. Lose at zero lives. Stop combat on either result. Restart restores initial state.
 5. Test combat and both outcomes in Vitest. Build for production and play both outcomes in a browser. Record results in the PR. Run checks locally to conserve GitHub Actions minutes.
 
+## Squad milestone
+
+Follow the [squad flow](SQUAD.md). Pick six distinct characters before combat. Each may be deployed repeatedly. Reopen the previous lineup in memory between runs. Seven placeholder defenders are available and one remains locked. Their names, art and stats are provisional. The offline build embeds code, fonts and artwork in one HTML file.
+
 ## Later scope
 
-Follow the [game design](GAME_DESIGN.md) for six-character squads, upgrades, synergies and run-long boss bonuses. Roster, balance, reward pools and duplicate deployment rules for squads remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.
+Follow the [game design](GAME_DESIGN.md) for upgrades, synergies and run-long boss bonuses. Roster, balance, reward pools and unlock rules remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.
 
 ## Collaboration
 
