@@ -22,6 +22,7 @@
           <div class="stat"><canvas id="coin"></canvas><span id="gold"></span></div>
           <div class="stat"><canvas id="flag"></canvas>Wave <span id="wave"></span></div>
         </header>
+        <div id="modifier" role="status"><span id="buff"></span><span id="buffInfo"></span></div>
         <section>
           <div id="board" aria-label="Forest battlefield">
             <div id="overlay" hidden>
@@ -30,13 +31,14 @@
             </div>
           </div>
           <aside>
-            <small>YOUR DEFENDER</small>
             <div id="portrait"><canvas id="hero"></canvas></div>
             <div class="row">
               <span id="name"></span>
               <strong><canvas id="price"></canvas><span id="cost"></span></strong>
             </div>
             <p id="role"></p>
+            <div id="stats"></div>
+            <div id="ability"></div>
             <div class="hint" id="hint" role="status"></div>
             <button id="start"></button>
           </aside>

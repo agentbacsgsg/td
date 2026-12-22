@@ -1,14 +1,14 @@
 # TD
 
-**Briarwatch** is a single-player pixel-art tower defense prototype. Choose six different defenders from seven available placeholders. Mix frost, splash and ranged attacks to keep slimes away from the castle across five waves.
+**Briarwatch** is a single-player pixel-art tower defense prototype. Choose six different defenders from seven available placeholders. Mix oil slicks, fire, timed charges and ranged attacks to keep slimes away from the castle across five waves.
 
 ![Choose a squad](docs/squads.png)
 
 ## Play locally
 
-Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. For a standalone Windows copy, run `npm run offline` and open `private/Briarwatch-squads.html` in a browser.
+Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. For a standalone Windows copy, run `npm run offline` and open `private/Briarwatch-buffs.html` in a browser.
 
-Pick six cards and start the run. Select a defender below the map or press 1–6. Click or tap grass to spend gold on a deployment. You can place multiple copies. Try Rowan near two bends, then start the wave. Every escape costs a life. Kill slimes to fund more defenders. Use Restart or Play again to revisit your squad. The previous six stay selected until you reload or close the page.
+Pick six cards and start the run. Select a defender below the map or press 1–6. Click or tap grass to spend gold on a deployment. You can place multiple copies. Try Tess and Capri near bends, then start the first wave. Each later wave starts after five seconds unless paused. Start now skips the wait. Double speed affects combat only. Every escape costs a life. Kill slimes to fund more defenders. Use Restart or Play again to revisit your squad. The previous six stay selected until you reload or close the page.
 
 ![Defenders in combat](docs/preview.png)
 

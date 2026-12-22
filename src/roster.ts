@@ -2,6 +2,7 @@ export type Character = {
   id: string
   name: string
   role: string
+  type: 'Physical' | 'Magic'
   cost: number
   range: number
   damage: number
@@ -9,114 +10,131 @@ export type Character = {
   locked: boolean
   ability: string
   color: string
-  splash?: number
-  slow?: number
-  targets?: number
 }
 
 export const roster: Character[] = [
   {
     id: 'A',
-    name: 'Rowan',
-    role: 'Forest archer',
+    name: 'Tess',
+    role: 'Pistol ace',
+    type: 'Physical',
     cost: 45,
     range: 112,
-    damage: 4,
+    damage: 5,
     interval: 0.55,
     locked: false,
-    ability: 'Steady single-target arrows.',
+    ability: 'Quick draw · Fires one-handed at a single enemy.',
     color: '#fffad2',
   },
   {
     id: 'B',
-    name: 'Ember',
-    role: 'Fire mage',
-    cost: 65,
-    range: 98,
-    damage: 6,
-    interval: 1.2,
+    name: 'Mohammad',
+    role: 'Demolitionist',
+    type: 'Physical',
+    cost: 55,
+    range: 115,
+    damage: 14,
+    interval: 3,
     locked: false,
-    ability: 'Blasts all enemies within 80 px of impact.',
+    ability: 'C4 · Throws a charge ahead of a target. After 2s it hits all enemies within 90 px.',
     color: '#ff9556',
-    splash: 80,
   },
   {
     id: 'C',
-    name: 'Fenn',
-    role: 'Frost witch',
+    name: 'Slick',
+    role: 'Oil thrower',
+    type: 'Magic',
     cost: 40,
-    range: 106,
-    damage: 3,
-    interval: 0.8,
+    range: 115,
+    damage: 4,
+    interval: 4,
     locked: false,
-    ability: 'Slows a target by 40% for 1.5 seconds.',
+    ability:
+      'Baby oil · Hits a 75 px area and leaves a slick for 3s. Enemies inside move 45% slower.',
     color: '#8bf5ff',
-    slow: 0.4,
   },
   {
     id: 'D',
-    name: 'Pip',
-    role: 'Slinger',
-    cost: 30,
-    range: 76,
-    damage: 2,
-    interval: 0.36,
+    name: 'Vega',
+    role: 'Gravity scholar',
+    type: 'Magic',
+    cost: 50,
+    range: 120,
+    damage: 4,
+    interval: 3,
     locked: false,
-    ability: 'Rapid short-range shots.',
-    color: '#f5ff78',
+    ability:
+      'Singularity · Hits enemies within 110 px and pulls them up to 70 px toward the center.',
+    color: '#da8aff',
   },
   {
     id: 'E',
-    name: 'Aster',
-    role: 'Star hunter',
-    cost: 60,
-    range: 172,
-    damage: 12,
-    interval: 1.55,
+    name: 'Capri',
+    role: 'Fire mage',
+    type: 'Magic',
+    cost: 45,
+    range: 125,
+    damage: 4,
+    interval: 1,
     locked: false,
-    ability: 'Heavy long-range star bolts.',
-    color: '#ffb4f4',
+    ability:
+      'Ignite · Burns one enemy for 2 extra damage per second for 3s. Hits refresh the burn.',
+    color: '#ff7238',
   },
   {
     id: 'F',
-    name: 'Lux',
-    role: 'Storm caller',
-    cost: 55,
-    range: 110,
-    damage: 4,
-    interval: 0.92,
+    name: 'Jax',
+    role: 'Twin rifleman',
+    type: 'Physical',
+    cost: 60,
+    range: 108,
+    damage: 3,
+    interval: 0.35,
     locked: false,
-    ability: 'Strikes up to two targets at once.',
+    ability: 'Twin AK-47s · Fires at up to 3 enemies per volley. Reloads for 2s after 6 volleys.',
     color: '#ffe55f',
-    targets: 2,
   },
   {
     id: 'G',
     name: 'Bram',
     role: 'Sword guard',
+    type: 'Physical',
     cost: 35,
     range: 72,
     damage: 8,
     interval: 1,
     locked: false,
-    ability: 'Heavy strikes close to the path.',
+    ability: 'Cleave · Hits one nearby enemy with a heavy sword strike.',
     color: '#e3edff',
   },
   {
     id: 'H',
-    name: 'Nyx',
-    role: 'Night oracle',
-    cost: 75,
-    range: 130,
-    damage: 9,
-    interval: 1,
+    name: 'Vale',
+    role: 'Air commander',
+    type: 'Physical',
+    cost: 90,
+    range: 1000,
+    damage: 25,
+    interval: 30,
     locked: true,
-    ability: 'Locked',
-    color: '#db92ff',
+    ability: 'Air strike · Hits every enemy. Tariff grants 1 extra gold per kill while deployed.',
+    color: '#ffda88',
   },
 ]
 export function member(id: string) {
   const unit = roster.find((c) => c.id === id)
   if (!unit) throw new Error('Unknown character')
   return unit
+}
+export function stats(c: Character) {
+  return (
+    c.damage +
+    ' ' +
+    c.type +
+    ' · ' +
+    (c.range >= 1000 ? 'Map-wide' : 'Range ' + c.range + ' px') +
+    ' · Cooldown ' +
+    c.interval +
+    's'
+  )
 }
