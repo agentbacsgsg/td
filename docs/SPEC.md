@@ -32,6 +32,10 @@ The last spawn of waves two and four is a boss. A boss speeds up at half health,
 
 The player can set each deployed copy to attack the first, last, strongest or weakest enemy in range. Until then it attacks the earliest spawn. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. See [targeting](../src/targeting.ts).
 
+## Selling
+
+Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts from 0.7 s after the first, and the request lapses after 4 s, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
+
 ## Later scope
 
 Follow the [game design](GAME_DESIGN.md) for squad synergies once the owner confirms the roster. Roster, balance, reward pools and unlock rules remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.

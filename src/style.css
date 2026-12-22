@@ -459,14 +459,24 @@ h2 {
   background: #493e45;
   border-color: #ffdf88;
 }
+#sell { border-color: #b77a5c; }
 #upgrade {
   background: #216754;
   border-color: #61b997;
 }
 @media (max-width: 840px) {
-  #training { grid-template-columns: 1fr 1fr; }
+  #training { grid-template-columns: repeat(3, 1fr); }
   #priority, #upgradeInfo { grid-column: 1/-1; }
   #targeting { grid-template-columns: repeat(4, 1fr); }
+  /* Room for two lines, so a longer label does not change the button size. */
+  #upgrade, #sell, #deploy { height: 60px; line-height: 1; }
+}
+/* The panel buttons must stay under the finger while levels and labels change. */
+#upgrade, #sell, #deploy { touch-action: manipulation; }
+#battle { overflow-anchor: none; }
+body:has(#battle:not([hidden])) { align-items: start; }
+@media (min-width: 841px) {
+  #battle aside:has(#training:not([hidden])) #portrait { flex: none; height: 80px; }
 }
 #foes, #foes span {
   display: flex;
@@ -532,4 +542,13 @@ h2 {
   #offers { grid-template-columns: 1fr; gap: 8px; }
   #offers button { padding: 12px; }
   #offers span { margin-bottom: 4px; }
+}
+
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

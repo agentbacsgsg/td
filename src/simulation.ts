@@ -13,6 +13,7 @@ export const WAVES = buffs.length
 const step = 1 / 60
 const timerEpsilon = 1e-9
 const intermissionTime = 5
+export const refundRate = 0.7
 export type Enemy = Point & {
   kind: EnemyKind
   hp: number
@@ -27,6 +28,8 @@ export type Enemy = Point & {
   enraged?: boolean
 }
 export type Tower = Point & {
+  id: number
+  spent: number
   unit: Character
   level: number
   targeting: Targeting
@@ -63,6 +66,7 @@ export class Game {
   enemies: Enemy[] = []
   shots: (Point & { tx: number; ty: number; life: number; color: string; source: string })[] = []
   effects: Effect[] = []
+  private nextTowerId = 1
   private pending: EnemyKind[] = []
   private spawnIn = 0
   private spawnInterval = 0
@@ -131,7 +135,7 @@ export class Game {
   place(x: number, y: number, unit = this.squad[0]) {
     if (!this.canPlace(x, y, unit)) return false
     this.gold -= unit.cost
-    this.towers.push({ x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
+    this.towers.push({ id: this.nextTowerId++, spent: unit.cost, x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
     return true
   }
   upgrade(tower: Tower) {
@@ -139,8 +143,18 @@ export class Game {
     const upgrade = upgradeFor(tower)
     if (!upgrade || this.gold < upgrade.cost) return false
     this.gold -= upgrade.cost
+    tower.spent += upgrade.cost
     tower.unit = upgrade.unit
     tower.level++
+    return true
+  }
+  refund(tower: Tower) {
+    return Math.floor(tower.spent * refundRate + timerEpsilon)
+  }
+  sell(tower: Tower) {
+    if ((this.phase !== 'ready' && this.phase !== 'active') || !this.towers.includes(tower)) return false
+    this.gold += this.refund(tower)
+    this.towers = this.towers.filter((other) => other !== tower)
     return true
   }
   setTargeting(tower: Tower, mode: Targeting) {
