@@ -459,12 +459,13 @@ h2 {
   background: #493e45;
   border-color: #ffdf88;
 }
+#sell { border-color: #b77a5c; }
 #upgrade {
   background: #216754;
   border-color: #61b997;
 }
 @media (max-width: 840px) {
-  #training { grid-template-columns: 1fr 1fr; }
+  #training { grid-template-columns: repeat(3, 1fr); }
   #priority, #upgradeInfo { grid-column: 1/-1; }
   #targeting { grid-template-columns: repeat(4, 1fr); }
 }

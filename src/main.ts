@@ -131,6 +131,7 @@ class Battle extends Phaser.Scene {
 
   private selected!: Character
   private inspecting?: Tower
+  private sellArmedAt = 0
   private loot = el('loot') as HTMLDialogElement
 
   private offerRewards() {
@@ -160,6 +161,33 @@ class Battle extends Phaser.Scene {
     this.loot.showModal()
   }
 
+  private disarmSale() {
+    this.sellArmedAt = 0
+    const tower = this.inspecting
+    if (tower) button('sell').textContent = 'Sell · ' + this.run.refund(tower) + ' gold'
+  }
+
+  private setupSelling() {
+    button('sell').onclick = () => {
+      const tower = this.inspecting
+      if (this.paused || !tower) return
+      if (!this.sellArmedAt) {
+        this.sellArmedAt = performance.now()
+        button('sell').textContent = 'Confirm · ' + this.run.refund(tower) + ' gold'
+        return
+      }
+      // Ignore the second half of a double tap.
+      if (performance.now() - this.sellArmedAt < 400) return
+      const refund = this.run.refund(tower)
+      if (!this.run.sell(tower)) return
+      this.select(this.run.squad.find(unit => unit.id === tower.unit.id)!)
+      this.pointer = undefined
+      this.notice = tower.unit.name + ' sold for ' + refund + ' gold.'
+      this.until = this.time.now + 1500
+    }
+    button('sell').onblur = () => this.disarmSale()
+  }
+
   private setupTargeting() {
     el('targeting').replaceChildren(...targetingModes.map(mode => {
       const option = document.createElement('button')
@@ -175,6 +203,7 @@ class Battle extends Phaser.Scene {
 
   private select(unit: Character, tower?: Tower) {
     this.inspecting = tower
+    this.disarmSale()
     for (const option of el('targeting').querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option.dataset.mode === tower?.targeting))
     }
@@ -220,6 +249,7 @@ class Battle extends Phaser.Scene {
     )
     this.setupMaps()
     this.setupTargeting()
+    this.setupSelling()
     const choose = () => {
       show('picker')
       open()
@@ -457,6 +487,7 @@ class Battle extends Phaser.Scene {
     if (this.inspecting) {
       const next = upgradeFor(this.inspecting)
       const locked = this.paused || this.finished || this.loot.open
+      button('sell').disabled = locked
       button('upgrade').disabled = locked || !next || g.gold < next.cost
       for (const option of el('targeting').querySelectorAll('button')) option.disabled = locked
     }
