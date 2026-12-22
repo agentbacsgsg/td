@@ -34,7 +34,7 @@ The player can set each deployed copy to attack the first, last, strongest or we
 
 ## Selling
 
-Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The space opens up at once. Charges, slicks and burns already in play finish normally.
+Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts from 0.7 s after the first, and the request lapses after 4 s, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
 
 ## Run statistics
 

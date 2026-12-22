@@ -7,11 +7,13 @@ import { Game, WAVES, type Tower } from './simulation'
 import { targetingModes, type Targeting } from './targeting'
 import { summarize } from './stats'
 import { renderReport } from './report'
+import { Confirmation, copyOf, isHeldActivation, tooSoon } from './panel'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
+const announce = (text: string) => (el('announce').textContent = text)
 drawIcons()
 import { setupPicker } from './picker'
 import { stats, type Character } from './roster'
@@ -133,7 +135,8 @@ class Battle extends Phaser.Scene {
 
   private selected!: Character
   private inspecting?: Tower
-  private sellArmedAt = 0
+  private sale = new Confirmation()
+  private upgradedAt = -Infinity
   private loot = el('loot') as HTMLDialogElement
 
   private offerRewards() {
@@ -163,31 +166,36 @@ class Battle extends Phaser.Scene {
     this.loot.showModal()
   }
 
-  private disarmSale() {
-    this.sellArmedAt = 0
+  private showSellLabel() {
     const tower = this.inspecting
     if (tower) button('sell').textContent = 'Sell · ' + this.run.refund(tower) + ' gold'
   }
 
+  private cancelSale() {
+    if (!this.sale.cancel()) return
+    announce('')
+    this.showSellLabel()
+  }
+
   private setupSelling() {
-    button('sell').onclick = () => {
+    button('sell').onclick = (event) => {
       const tower = this.inspecting
       if (this.paused || !tower) return
-      if (!this.sellArmedAt) {
-        this.sellArmedAt = performance.now()
-        button('sell').textContent = 'Confirm · ' + this.run.refund(tower) + ' gold'
-        return
-      }
-      // Ignore the second half of a double tap.
-      if (performance.now() - this.sellArmedAt < 400) return
+      // Timed by when the press happened, so a busy page cannot make a double tap look slow.
+      const press = this.sale.press(event.timeStamp, this.run.phase)
       const refund = this.run.refund(tower)
-      if (!this.run.sell(tower)) return
+      if (press === 'armed') {
+        button('sell').textContent = 'Confirm · ' + refund + ' gold'
+        announce('Press Sell again to sell ' + tower.unit.name + ' for ' + refund + ' gold.')
+      }
+      if (press !== 'confirmed' || !this.run.sell(tower)) return
       this.select(this.run.squad.find(unit => unit.id === tower.unit.id)!)
       this.pointer = undefined
       this.notice = tower.unit.name + ' sold for ' + refund + ' gold.'
       this.until = this.time.now + 1500
+      announce(this.notice)
     }
-    button('sell').onblur = () => this.disarmSale()
+    button('sell').onblur = () => this.cancelSale()
   }
 
   private setupTargeting() {
@@ -204,8 +212,16 @@ class Battle extends Phaser.Scene {
   }
 
   private select(unit: Character, tower?: Tower) {
+    const focused = el('training').querySelector<HTMLElement>(':focus')
+    // Read before the panel changes, because hiding it drops the focus.
+    const keyboard = focused?.matches(':focus-visible')
+    if (tower !== this.inspecting) {
+      this.upgradedAt = -Infinity
+      el('battle').style.minHeight = ''
+    }
+    this.cancelSale()
     this.inspecting = tower
-    this.disarmSale()
+    this.showSellLabel()
     for (const option of el('targeting').querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option.dataset.mode === tower?.targeting))
     }
@@ -216,19 +232,24 @@ class Battle extends Phaser.Scene {
       const next = upgradeFor(tower)
       el('upgradeInfo').textContent = !next ? 'Maximum level reached'
         : tower.level === 1 ? 'Next · ' + stats(this.run.effectiveStats(next.unit)) : next.unit.ability
-      button('upgrade').hidden = !next
-      if (next) button('upgrade').textContent = 'Upgrade · ' + next.cost + ' gold'
+      button('upgrade').textContent = next ? 'Upgrade · ' + next.cost + ' gold' : 'Max level'
     }
     this.selected = unit
     this.until = 0
     portrait(el('hero') as HTMLCanvasElement, unit.id)
     el('cost').textContent = String(unit.cost)
-    el('name').textContent = unit.name + (tower ? ' · Lv ' + tower.level : '')
+    const copy = tower && copyOf(this.run.towers, tower)
+    el('name').textContent = unit.name + (copy && copy.count > 1 ? ' #' + copy.number : '') +
+      (tower ? ' · Lv ' + tower.level : '')
     el('role').textContent = unit.role
     el('stats').textContent = stats(this.run.effectiveStats(unit))
     el('ability').textContent = unit.ability
     for (const item of el('lineup').querySelectorAll('button')) {
       item.setAttribute('aria-pressed', String(item.dataset.id === unit.id))
+    }
+    if (focused && !tower) {
+      const item = el('lineup').querySelector<HTMLElement>('[data-id="' + unit.id + '"]')
+      item?.focus({ preventScroll: !keyboard })
     }
   }
 
@@ -258,12 +279,20 @@ class Battle extends Phaser.Scene {
     }
     button('choose').onclick = choose
     choose()
+    el('battle').addEventListener('keydown', (e) => {
+      if (isHeldActivation(e)) e.preventDefault()
+    }, true)
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.cancelSale()
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
         const { towers } = this.run
         const next = towers[(towers.indexOf(this.inspecting!) + 1) % towers.length]
-        if (next) this.select(next.unit, next)
+        if (next) {
+          this.select(next.unit, next)
+          const { number, count } = copyOf(towers, next)
+          announce(next.unit.name + ', copy ' + number + ' of ' + count + ', level ' + next.level)
+        }
         return
       }
       const unit = this.run.squad[Number(e.key) - 1]
@@ -309,16 +338,27 @@ class Battle extends Phaser.Scene {
       this.pointer = undefined
     })
     button('deploy').onclick = () => this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
-    button('upgrade').onclick = () => {
+    button('upgrade').onclick = (event) => {
       const tower = this.inspecting
-      if (!this.paused && tower && this.run.upgrade(tower)) this.select(tower.unit, tower)
+      if (this.paused || !tower || tooSoon(this.upgradedAt, event.timeStamp)) return
+      const focused = document.activeElement === button('upgrade')
+      // Text below the buttons can get shorter. Holding the height stops the page from scrolling.
+      el('battle').style.minHeight = el('battle').offsetHeight + 'px'
+      if (!this.run.upgrade(tower)) return
+      this.upgradedAt = event.timeStamp
+      this.select(tower.unit, tower)
+      const next = upgradeFor(tower)
+      if (focused && (!next || this.run.gold < next.cost)) button('deploy').focus()
     }
     button('start').onclick = () => {
       this.until = 0
       if (!this.paused) this.run.startWave()
     }
     button('speed').onclick = () => (this.speed = 3 - this.speed)
-    button('pause').onclick = () => (this.paused = !this.paused)
+    button('pause').onclick = () => {
+      this.paused = !this.paused
+      this.cancelSale()
+    }
     button('reset').onclick = () => {
       if (
         this.finished ||
@@ -343,14 +383,13 @@ class Battle extends Phaser.Scene {
     if (!this.finished || !report.hidden) return
     renderReport(report, summarize(this.run.stats))
     report.hidden = false
-    el('announce').textContent =
-      (this.run.phase === 'won' ? 'Victory!' : 'Defeat.') + ' The run report is below.'
+    announce((this.run.phase === 'won' ? 'Victory!' : 'Defeat.') + ' The run report is below.')
   }
 
   private clearReport() {
     el('report').hidden = true
     el('report').replaceChildren()
-    el('announce').textContent = ''
+    announce('')
   }
 
   private resetRun(ids: string[]) {
@@ -397,6 +436,10 @@ class Battle extends Phaser.Scene {
     if (el('battle').hidden) return
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
+    if (this.sale.lapse(performance.now(), g.phase)) {
+      announce('')
+      this.showSellLabel()
+    }
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)

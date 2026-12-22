@@ -468,6 +468,15 @@ h2 {
   #training { grid-template-columns: repeat(3, 1fr); }
   #priority, #upgradeInfo { grid-column: 1/-1; }
   #targeting { grid-template-columns: repeat(4, 1fr); }
+  /* Room for two lines, so a longer label does not change the button size. */
+  #upgrade, #sell, #deploy { height: 60px; line-height: 1; }
+}
+/* The panel buttons must stay under the finger while levels and labels change. */
+#upgrade, #sell, #deploy { touch-action: manipulation; }
+#battle { overflow-anchor: none; }
+body:has(#battle:not([hidden])) { align-items: start; }
+@media (min-width: 841px) {
+  #battle aside:has(#training:not([hidden])) #portrait { flex: none; height: 80px; }
 }
 #foes, #foes span {
   display: flex;
