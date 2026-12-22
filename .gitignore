@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.aws/
+.agents/
+.codex/
+.ssh/
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*credentials*
+*secrets*
+*.local
+private/
+private-assets/
+
+# Generated output
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,31 @@
+name: Documentation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          broken = []
+          for name in files:
+              if not name.endswith(".md"):
+                  continue
+              page = Path(name)
+              for link in re.findall(r"\]\(([^)]+)\)", page.read_text()):
+                  target = link.split("#")[0]
+                  if target and ":" not in target and not (page.parent / target).exists():
+                      broken.append(f"{page} -> {target}")
+          if broken:
+              raise SystemExit("\n".join(broken))
+          PY
