@@ -36,6 +36,16 @@ The player can set each deployed copy to attack the first, last, strongest or we
 
 Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The space opens up at once. Charges, slicks and burns already in play finish normally.
 
+## Run statistics
+
+Victory and defeat both show a report below the battlefield with run totals and one entry per deployed copy, sold copies included. See [stats](../src/stats.ts).
+
+- Damage counts health and shield actually removed. Overkill is excluded, and healed health counts again when removed again.
+- Charges, slicks and burns credit the copy that caused them, even after it is sold. A burn belongs to the copy that last refreshed it.
+- Slow time counts once per enemy at any moment, for the strongest slick. Ties go to the slick with the longest time left, then the oldest. Pull counts the path distance a surviving enemy was moved back.
+- Combat time excludes pauses, countdowns and reward choices. Double speed does not change the figures.
+- Damage per second divides by the combat time a copy was deployed. Damage per gold divides by all gold spent on it, before any refund.
+
 ## Later scope
 
 Follow the [game design](GAME_DESIGN.md) for squad synergies once the owner confirms the roster. Roster, balance, reward pools and unlock rules remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.

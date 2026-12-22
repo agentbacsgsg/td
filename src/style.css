@@ -534,3 +534,19 @@ h2 {
   #offers button { padding: 12px; }
   #offers span { margin-bottom: 4px; }
 }
+
+#toReport { margin-top: 10px; font-size: 22px; }
+#report { margin-top: 18px; }
+#report:focus-visible { outline: 3px solid #fff5ac; outline-offset: 2px; }
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  #message { margin-bottom: 2px; font-size: 44px; }
+  #toReport { margin-top: 6px; }
+}

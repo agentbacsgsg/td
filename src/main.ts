@@ -5,6 +5,8 @@ import Phaser from 'phaser'
 import { upgradeFor } from './upgrades'
 import { Game, WAVES, type Tower } from './simulation'
 import { targetingModes, type Targeting } from './targeting'
+import { summarize } from './stats'
+import { renderReport } from './report'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
@@ -329,6 +331,26 @@ class Battle extends Phaser.Scene {
       if (this.paused) this.paused = false
       else choose()
     }
+    button('toReport').onclick = () => {
+      el('report').scrollIntoView()
+      el('report').focus({ preventScroll: true })
+    }
+  }
+
+  // Renders once per run. Focus stays where the player left it.
+  private showReport() {
+    const report = el('report')
+    if (!this.finished || !report.hidden) return
+    renderReport(report, summarize(this.run.stats))
+    report.hidden = false
+    el('announce').textContent =
+      (this.run.phase === 'won' ? 'Victory!' : 'Defeat.') + ' The run report is below.'
+  }
+
+  private clearReport() {
+    el('report').hidden = true
+    el('report').replaceChildren()
+    el('announce').textContent = ''
   }
 
   private resetRun(ids: string[]) {
@@ -337,6 +359,7 @@ class Battle extends Phaser.Scene {
     this.run = new Game(ids, crypto.getRandomValues(new Uint32Array(1))[0], map)
     el('location').textContent = '✦ ' + map.name
     el('board').setAttribute('aria-label', map.name + ' battlefield')
+    this.clearReport()
     el('inventory').hidden = true
     el('inventory').removeAttribute('open')
     el('inventory').querySelector('div')!.replaceChildren()
@@ -537,6 +560,8 @@ class Battle extends Phaser.Scene {
     el('overlay').hidden = !this.paused && !this.finished
     write('message', this.paused ? 'Paused' : g.phase === 'won' ? 'Victory!' : 'Defeat')
     write('again', this.paused ? 'Resume' : 'Play again')
+    el('toReport').hidden = !this.finished
+    this.showReport()
   }
 }
 
