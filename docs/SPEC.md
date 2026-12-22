@@ -34,11 +34,24 @@ The player can set each deployed copy to attack the first, last, strongest or we
 
 ## Selling
 
-Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The space opens up at once. Charges, slicks and burns already in play finish normally.
+Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts only after 0.7 s without another press on Sell. The request lapses 4 s after the first press, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
+
+## Run statistics
+
+Victory and defeat both show a report below the battlefield with run totals and one entry per deployed copy, sold copies included. See [stats](../src/stats.ts).
+
+- Damage counts health and shield actually removed. Overkill is excluded, and healed health counts again when removed again.
+- Charges, slicks and burns credit the copy that caused them, even after it is sold. A burn belongs to the copy that last refreshed it.
+- Slow time counts once per enemy at any moment, for the strongest slick. Ties go to the slick with the longest time left, then the oldest. Pull counts the path distance a surviving enemy was moved back.
+- Combat time excludes pauses, countdowns and reward choices. Double speed does not change the figures.
+- Copies of a character are numbered in deployment order over the run, sold ones included. The panel and the report use the same number.
+- Damage per second divides by the combat time a copy was deployed. Damage per gold divides by all gold spent on it, before any refund.
 
 ## Saved runs
 
-One unfinished run is saved in the browser. The simulation converts its state to and from plain data, and [save](../src/save.ts) checks and stores it. Raise the save version whenever an older save could no longer continue correctly. Damaged or incompatible saves are refused with a message. If storage is blocked, play continues with a warning. Accounts, cloud sync and multiple saves are out of scope.
+One unfinished run is saved on the device, about twice a second, when the phase changes and when the page is hidden. It covers the map, squad, defenders, enemies, effects in play, wave progress, timers, rewards, targeting, run statistics, gold, lives and the reward generator, so a resumed run continues exactly like an uninterrupted one. Game speed, the selected defender and an open sale request are not saved. A resumed run is paused, except in a reward choice.
+
+The simulation converts its state to and from plain data, and [save](../src/save.ts) checks and stores it. Values that follow from others, such as a defender's stats and gold spent, are rebuilt instead of stored. Raise the save version whenever an older save could no longer continue correctly. Damaged or incompatible saves are refused with a message and are never partly loaded. Finishing or restarting removes the save. If storage is blocked or full, play continues with a warning. Accounts, cloud sync and multiple saves are out of scope.
 
 ## Later scope
 

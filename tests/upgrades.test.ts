@@ -126,7 +126,7 @@ test('Mohammad snapshots each charge when thrown and adds a timed aftershock at 
   expect(second.hp).toBeCloseTo(100 - tower.unit.damage * 1.5 * 0.6)
 })
 
-test('Diddy hits and slows enemies across his larger slick', () => {
+test('Piddy hits and slows enemies across his larger slick', () => {
   const { game, enemies } = attackers('C', [100, 20, 200])
   game.update(tick)
   expect(enemies.map((enemy) => [enemy.hp, enemy.slow])).toEqual([
@@ -136,7 +136,7 @@ test('Diddy hits and slows enemies across his larger slick', () => {
   ])
 })
 
-test('Hawking pulls enemies behind the rearmost target', () => {
+test('Stephen pulls enemies behind the rearmost target', () => {
   const { game, enemies } = attackers('D', [170, 95, 40])
   game.update(tick)
   expect(enemies[0].x).toBeCloseTo(70 + 65 * tick)
@@ -152,7 +152,7 @@ test('Capri spreads her burn around a single-target hit', () => {
   expect(enemies[1].hp).toBeCloseTo(100 - 2 * tick)
 })
 
-test('Yip Kai-foon hits all targets on the final volley and then reloads', () => {
+test('AK King hits all targets on the final volley and then reloads', () => {
   const { game, tower, enemies } = attackers('F', [115, 100, 80, 60, 50, 200])
   game.update(tick)
   expect(game.shots).toHaveLength(3)

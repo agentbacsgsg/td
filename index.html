@@ -35,11 +35,13 @@
         </header>
         <div id="modifier" role="status"><span id="buff"></span><span id="buffInfo"></span></div>
         <div id="foes" aria-label="Wave enemies"></div>
+        <div id="saveNote" role="status"></div>
         <section>
           <div id="board" aria-label="Forest battlefield">
             <div id="overlay" hidden>
               <h2 id="message"></h2>
               <button id="again">Play again</button>
+              <button id="toReport" hidden>See run report</button>
             </div>
           </div>
           <aside>
@@ -49,17 +51,17 @@
               <strong><canvas id="price"></canvas><span id="cost"></span></strong>
             </div>
             <p id="role"></p>
-            <div id="stats"></div>
-            <div id="ability"></div>
-            <div class="hint" id="hint" role="status"></div>
             <div id="training" hidden>
               <div id="priority" role="status"></div>
               <div id="targeting" role="group" aria-label="Target priority"></div>
-              <div id="upgradeInfo"></div>
               <button id="upgrade"></button>
               <button id="sell"></button>
               <button id="deploy">Done</button>
+              <div id="upgradeInfo"></div>
             </div>
+            <div id="stats"></div>
+            <div id="ability"></div>
+            <div class="hint" id="hint" role="status"></div>
             <button id="start"></button>
           </aside>
         </section>
@@ -74,12 +76,13 @@
           <summary></summary>
           <div></div>
         </details>
-        <div id="saveNote" role="status" hidden>Saving is unavailable in this browser. Closing the page will lose this run.</div>
         <footer>
           <span id="location"></span>
           <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
           <button id="reset">Restart</button>
         </footer>
+        <div id="announce" class="announce" role="status"></div>
+        <div id="report" role="region" aria-label="Run report" tabindex="-1" hidden></div>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

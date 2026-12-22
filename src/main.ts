@@ -6,11 +6,19 @@ import { upgradeFor } from './upgrades'
 import { Game, WAVES, type Tower } from './simulation'
 import { RunStore } from './save'
 import { targetingModes, type Targeting } from './targeting'
+import { summarize } from './stats'
+import { renderReport } from './report'
+import { Confirmation, copyName, isHeldActivation, tooSoon } from './panel'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
 const button = (id: string) => el(id) as HTMLButtonElement
+const announce = (text: string) => (el('announce').textContent = text)
+// Only touches the page when the text changes.
+const write = (id: string, value: string | number) => {
+  if (el(id).textContent !== String(value)) el(id).textContent = String(value)
+}
 drawIcons()
 import { setupPicker } from './picker'
 import { stats, type Character } from './roster'
@@ -134,30 +142,51 @@ class Battle extends Phaser.Scene {
 
   private selected!: Character
   private inspecting?: Tower
-  private sellArmedAt = 0
+  private sale = new Confirmation()
+  private upgradedAt = -Infinity
   private store = new RunStore(() => window.localStorage)
-  private saveIn = 0
+  private saveAt = 0
+  private savedPhase?: Game['phase']
   private resumedSquad?: string[]
   private loot = el('loot') as HTMLDialogElement
 
+  // Saves twice a second by the clock. Frame deltas are capped, so counting them saves late on a slow page.
   private saveRun() {
     if (el('battle').hidden) return
+    this.saveAt = performance.now() + 500
+    this.savedPhase = this.run.phase
     if (this.finished) {
       this.store.clear()
+      this.showSaveWarning(false)
       return
     }
-    if (!this.run.wave && !this.run.towers.length) return
-    el('saveNote').hidden = this.store.save(this.run.snapshot())
+    // An untouched run is not worth resuming, but the player should still hear about storage.
+    const started = this.run.wave > 0 || this.run.stats.defenders.length > 0
+    this.showSaveWarning(!(started ? this.store.save(this.run.snapshot()) : this.store.writable()))
+  }
+
+  private showSaveWarning(failed: boolean) {
+    const text = failed ? 'Saving is unavailable in this browser. Closing the page will lose this run.' : ''
+    if (el('saveNote').textContent !== text) el('saveNote').textContent = text
   }
 
   private offerResume(enter: () => void) {
     const saved = this.store.load()
     if (saved.status === 'none') return
     const dialog = el('saved') as HTMLDialogElement
+    let chosen = false
+    const close = () => {
+      chosen = true
+      dialog.close()
+    }
+    // Only its buttons may close this. A browser can close a dialog on a second Escape
+    // even when the cancel is refused, so block the key and reopen after any other close.
+    dialog.onkeydown = event => { if (event.key === 'Escape') event.preventDefault() }
     dialog.oncancel = event => event.preventDefault()
+    dialog.onclose = () => { if (!chosen) dialog.showModal() }
     button('discard').onclick = () => {
       this.store.clear()
-      dialog.close()
+      close()
     }
     const found = saved.status === 'found'
     button('resume').hidden = !found
@@ -169,12 +198,12 @@ class Battle extends Phaser.Scene {
       const wave = run.phase === 'active' ? run.wave : run.wave + 1
       el('savedInfo').textContent = maps[index].name + ' · Wave ' + wave + ' of ' + WAVES + ' · ' + run.lives + ' lives · ' + run.gold + ' gold'
       button('resume').onclick = () => {
+        close()
         this.selectMap(index)
         this.resumedSquad = run.squad
         this.beginRun(Game.restore(run))
         // A reward choice already holds the game still.
-        this.paused = run.wave > 0 && run.phase !== 'reward'
-        dialog.close()
+        this.paused = run.phase !== 'reward'
         enter()
       }
     } else {
@@ -215,31 +244,42 @@ class Battle extends Phaser.Scene {
     this.loot.showModal()
   }
 
-  private disarmSale() {
-    this.sellArmedAt = 0
+  private showSellLabel() {
     const tower = this.inspecting
     if (tower) button('sell').textContent = 'Sell · ' + this.run.refund(tower) + ' gold'
   }
 
+  private cancelSale() {
+    if (!this.sale.cancel()) return false
+    this.showCancelled()
+    return true
+  }
+
+  private showCancelled() {
+    // The end of a run has its own announcement.
+    if (!this.finished) announce('Sale cancelled.')
+    this.showSellLabel()
+  }
+
   private setupSelling() {
-    button('sell').onclick = () => {
+    button('sell').onclick = (event) => {
       const tower = this.inspecting
       if (this.paused || !tower) return
-      if (!this.sellArmedAt) {
-        this.sellArmedAt = performance.now()
-        button('sell').textContent = 'Confirm · ' + this.run.refund(tower) + ' gold'
-        return
-      }
-      // Ignore the second half of a double tap.
-      if (performance.now() - this.sellArmedAt < 400) return
+      // Timed by when the press happened, so a busy page cannot make a double tap look slow.
+      const press = this.sale.press(event.timeStamp, this.run.phase)
       const refund = this.run.refund(tower)
-      if (!this.run.sell(tower)) return
+      if (press === 'armed') {
+        button('sell').textContent = 'Confirm · ' + refund + ' gold'
+        announce('Press Sell again to sell ' + tower.unit.name + ' for ' + refund + ' gold.')
+      }
+      if (press !== 'confirmed' || !this.run.sell(tower)) return
       this.select(this.run.squad.find(unit => unit.id === tower.unit.id)!)
       this.pointer = undefined
       this.notice = tower.unit.name + ' sold for ' + refund + ' gold.'
       this.until = this.time.now + 1500
+      announce(this.notice)
     }
-    button('sell').onblur = () => this.disarmSale()
+    button('sell').onblur = () => this.cancelSale()
   }
 
   private setupTargeting() {
@@ -256,8 +296,16 @@ class Battle extends Phaser.Scene {
   }
 
   private select(unit: Character, tower?: Tower) {
+    const focused = el('training').querySelector<HTMLElement>(':focus')
+    // Read before the panel changes, because hiding it drops the focus.
+    const keyboard = focused?.matches(':focus-visible')
+    if (tower !== this.inspecting) {
+      this.upgradedAt = -Infinity
+      el('battle').style.minHeight = ''
+    }
+    this.cancelSale()
     this.inspecting = tower
-    this.disarmSale()
+    this.showSellLabel()
     for (const option of el('targeting').querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option.dataset.mode === tower?.targeting))
     }
@@ -268,19 +316,24 @@ class Battle extends Phaser.Scene {
       const next = upgradeFor(tower)
       el('upgradeInfo').textContent = !next ? 'Maximum level reached'
         : tower.level === 1 ? 'Next · ' + stats(this.run.effectiveStats(next.unit)) : next.unit.ability
-      button('upgrade').hidden = !next
-      if (next) button('upgrade').textContent = 'Upgrade · ' + next.cost + ' gold'
+      button('upgrade').textContent = next ? 'Upgrade · ' + next.cost + ' gold' : 'Max level'
     }
     this.selected = unit
     this.until = 0
     portrait(el('hero') as HTMLCanvasElement, unit.id)
     el('cost').textContent = String(unit.cost)
-    el('name').textContent = unit.name + (tower ? ' · Lv ' + tower.level : '')
+    el('name').textContent = tower
+      ? copyName(this.run.stats.defenders, tower.id) + ' · Lv ' + tower.level
+      : unit.name
     el('role').textContent = unit.role
     el('stats').textContent = stats(this.run.effectiveStats(unit))
     el('ability').textContent = unit.ability
     for (const item of el('lineup').querySelectorAll('button')) {
       item.setAttribute('aria-pressed', String(item.dataset.id === unit.id))
+    }
+    if (focused && !tower) {
+      const item = el('lineup').querySelector<HTMLElement>('[data-id="' + unit.id + '"]')
+      item?.focus({ preventScroll: !keyboard })
     }
   }
 
@@ -291,7 +344,13 @@ class Battle extends Phaser.Scene {
     const enter = () => {
       show('battle')
       this.scale.refresh()
-      el(this.paused ? 'again' : 'start').focus({ preventScroll: true })
+      // Focus only lands on a visible button, so draw the overlay before the next frame does.
+      this.showOverlay()
+      // A reward dialog returns focus to where it was. Start is disabled under it, so use the lineup.
+      const target = this.paused ? button('again')
+        : this.run.phase === 'reward' ? el('lineup').querySelector('button')!
+        : button('start')
+      target.focus({ preventScroll: true })
     }
     const open = setupPicker(
       el('picker'),
@@ -314,18 +373,30 @@ class Battle extends Phaser.Scene {
       open(this.resumedSquad)
     }
     button('choose').onclick = choose
+    // Not choose(), which would delete the saved run before it is offered.
     show('picker')
     open()
     this.offerResume(enter)
-    const flush = () => this.saveRun()
-    window.addEventListener('pagehide', flush)
-    document.addEventListener('visibilitychange', () => document.hidden && flush())
+    window.addEventListener('pagehide', () => this.saveRun())
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.saveRun()
+    })
+    el('battle').addEventListener('keydown', (e) => {
+      if (isHeldActivation(e)) e.preventDefault()
+    }, true)
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.cancelSale()
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
         const { towers } = this.run
         const next = towers[(towers.indexOf(this.inspecting!) + 1) % towers.length]
-        if (next) this.select(next.unit, next)
+        if (next) {
+          // Cancel first, so that one message can carry both pieces of news.
+          const cancelled = this.cancelSale()
+          this.select(next.unit, next)
+          announce((cancelled ? 'Sale cancelled. ' : '') +
+            copyName(this.run.stats.defenders, next.id, ' number ') + ', level ' + next.level)
+        }
         return
       }
       const unit = this.run.squad[Number(e.key) - 1]
@@ -371,16 +442,27 @@ class Battle extends Phaser.Scene {
       this.pointer = undefined
     })
     button('deploy').onclick = () => this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
-    button('upgrade').onclick = () => {
+    button('upgrade').onclick = (event) => {
       const tower = this.inspecting
-      if (!this.paused && tower && this.run.upgrade(tower)) this.select(tower.unit, tower)
+      if (this.paused || !tower || tooSoon(this.upgradedAt, event.timeStamp)) return
+      const focused = document.activeElement === button('upgrade')
+      // Text below the buttons can get shorter. Holding the height stops the page from scrolling.
+      el('battle').style.minHeight = el('battle').offsetHeight + 'px'
+      if (!this.run.upgrade(tower)) return
+      this.upgradedAt = event.timeStamp
+      this.select(tower.unit, tower)
+      const next = upgradeFor(tower)
+      if (focused && (!next || this.run.gold < next.cost)) button('deploy').focus()
     }
     button('start').onclick = () => {
       this.until = 0
       if (!this.paused) this.run.startWave()
     }
     button('speed').onclick = () => (this.speed = 3 - this.speed)
-    button('pause').onclick = () => (this.paused = !this.paused)
+    button('pause').onclick = () => {
+      this.paused = !this.paused
+      this.cancelSale()
+    }
     button('reset').onclick = () => {
       if (
         this.finished ||
@@ -393,16 +475,44 @@ class Battle extends Phaser.Scene {
       if (this.paused) this.paused = false
       else choose()
     }
+    button('toReport').onclick = () => {
+      el('report').scrollIntoView()
+      el('report').focus({ preventScroll: true })
+    }
+  }
+
+  // Renders once per run. Focus stays where the player left it.
+  private showReport() {
+    const report = el('report')
+    if (!this.finished || !report.hidden) return
+    renderReport(report, summarize(this.run.stats))
+    // The report is long on a phone, so offer a new run at its end too.
+    const again = document.createElement('button')
+    again.className = 'report-again'
+    again.textContent = 'Play again'
+    again.onclick = () => button('again').click()
+    report.append(again)
+    report.hidden = false
+    announce((this.run.phase === 'won' ? 'Victory!' : 'Defeat.') + ' The run report is below.')
+  }
+
+  private clearReport() {
+    el('report').hidden = true
+    el('report').replaceChildren()
+    announce('')
   }
 
   private beginRun(run: Game) {
     const { map } = run
     this.terrain = this.terrains[maps.indexOf(map)]
     this.run = run
-    this.saveIn = 0
-    el('saveNote').hidden = true
+    this.saveAt = 0
+    this.showSaveWarning(false)
     el('location').textContent = '✦ ' + map.name
     el('board').setAttribute('aria-label', map.name + ' battlefield')
+    // A request left over from the last run is dropped without a message.
+    this.sale.cancel()
+    this.clearReport()
     el('inventory').removeAttribute('open')
     this.showRewards()
     el('lineup').replaceChildren(
@@ -438,11 +548,10 @@ class Battle extends Phaser.Scene {
     if (el('battle').hidden) return
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
+    if (this.sale.lapse(performance.now(), g.phase)) this.showCancelled()
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
-    if ((this.saveIn -= delta) <= 0) {
-      this.saveIn = 500
-      this.saveRun()
-    }
+    // A new phase is saved at once, which also removes the save as soon as a run ends.
+    if (g.phase !== this.savedPhase || performance.now() >= this.saveAt) this.saveRun()
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)
     drawEffects(c, g)
@@ -548,9 +657,6 @@ class Battle extends Phaser.Scene {
       sprite(c, figure(this.selected.id), x - 16, y - 20, 2)
       c.globalAlpha = 1
     }
-    const write = (id: string, value: string | number) => {
-      if (el(id).textContent !== String(value)) el(id).textContent = String(value)
-    }
     const ready = g.phase === 'ready' || g.phase === 'reward'
     if (this.inspecting) {
       const next = upgradeFor(this.inspecting)
@@ -580,7 +686,8 @@ class Battle extends Phaser.Scene {
     write('lives', g.lives)
     write('speed', this.speed + '×')
     write('pause', this.paused ? 'Resume' : 'Pause')
-    button('pause').disabled = this.finished || !g.wave
+    // A resumed run is paused even before the first wave.
+    button('pause').disabled = this.finished || (!g.wave && !this.paused)
     button('start').disabled = g.phase !== 'ready' || this.paused
     write(
       'start',
@@ -602,9 +709,15 @@ class Battle extends Phaser.Scene {
             ? 'Tap a defender to upgrade. Earn gold from kills.'
             : 'Tap open ground to deploy or a defender to upgrade.',
     )
+    this.showOverlay()
+    this.showReport()
+  }
+
+  private showOverlay() {
     el('overlay').hidden = !this.paused && !this.finished
-    write('message', this.paused ? 'Paused' : g.phase === 'won' ? 'Victory!' : 'Defeat')
+    write('message', this.paused ? 'Paused' : this.run.phase === 'won' ? 'Victory!' : 'Defeat')
     write('again', this.paused ? 'Resume' : 'Play again')
+    el('toReport').hidden = !this.finished
   }
 }
 

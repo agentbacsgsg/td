@@ -2,6 +2,10 @@ import { boss, enemyStats, healing, spawnKind, type EnemyKind } from './enemies'
 import { maps, type MapData, type Point } from './maps'
 import { createRewardDraw, initialModifiers, rewardBonus, rewardById, type Reward } from './rewards'
 import { member, type Character } from './roster'
+import {
+  createStats, recordCombatTime, recordDamage, recordDeploy, recordLeak, recordPull, recordSale,
+  recordSlow, recordUpgrade, type DefenderStats, type RunStats,
+} from './stats'
 import { orderTargets, type Targeting } from './targeting'
 import { charge, clusterCharge, gravityWell, tarSlick, upgradeFor, wildfireRadius } from './upgrades'
 export type { Point } from './maps'
@@ -23,6 +27,7 @@ export type Enemy = Point & {
   slow: number
   duration: number
   burn: number
+  burnOwnerId?: number
   healIn: number
   healFlash: number
   enraged?: boolean
@@ -41,11 +46,17 @@ type Area = Point & {
   radius: number
   life: number
 }
-type Charge = Area & { kind: 'charge'; damage: number; damageType: Character['type']; cluster?: boolean }
+// ownerId is the tower that caused a delayed effect. It stays valid after that tower is sold.
+type Charge = Area & {
+  kind: 'charge'; ownerId: number; damage: number; damageType: Character['type']; cluster?: boolean
+}
 type VisualEffect = Area & { kind: 'blast' | 'pull' | 'strike' | 'whirlwind' }
-type Effect = Charge | VisualEffect | (Area & { kind: 'oil'; slow: number })
+type Oil = Area & { kind: 'oil'; ownerId: number; slow: number }
+type Effect = Charge | VisualEffect | Oil
 
-type SavedTower = Omit<Tower, 'unit' | 'spent'> & { unitId: string }
+// A save leaves out what can be derived. A tower's unit and level come from its statistics entry.
+type SavedTower = Omit<Tower, 'unit' | 'level' | 'spent'>
+type SavedDefender = Omit<DefenderStats, 'name' | 'spent' | 'refunded'>
 // Plain data only, so a run survives JSON. Shots are brief visuals and are left out.
 export type RunSnapshot = {
   mapId: string
@@ -60,9 +71,9 @@ export type RunSnapshot = {
   rewards: string[]
   rewardSeed: number
   towers: SavedTower[]
+  stats: Omit<RunStats, 'defenders'> & { defenders: SavedDefender[] }
   enemies: Enemy[]
   effects: Effect[]
-  nextTowerId: number
   pending: EnemyKind[]
   spawnIn: number
   spawnInterval: number
@@ -75,6 +86,22 @@ function distance(a: Point, b: Point) {
 
 function remaining(time: number, seconds = step) {
   return time > seconds + timerEpsilon ? time - seconds : 0
+}
+
+function refundFor(spent: number) {
+  return Math.floor(spent * refundRate + timerEpsilon)
+}
+
+// The unit and the gold spent on a copy that reached this level.
+function atLevel(unitId: string, level: number) {
+  const copy = { unit: member(unitId), level: 1, spent: member(unitId).cost }
+  while (copy.level < level) {
+    const upgrade = upgradeFor(copy)!
+    copy.unit = upgrade.unit
+    copy.spent += upgrade.cost
+    copy.level++
+  }
+  return copy
 }
 
 export class Game {
@@ -90,6 +117,7 @@ export class Game {
   enemies: Enemy[] = []
   shots: (Point & { tx: number; ty: number; life: number; color: string; source: string })[] = []
   effects: Effect[] = []
+  stats = createStats()
   private nextTowerId = 1
   private pending: EnemyKind[] = []
   private spawnIn = 0
@@ -109,27 +137,32 @@ export class Game {
     }
   }
   snapshot(): RunSnapshot {
-    const { gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed } = this
+    const { gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed } = this
     return {
-      gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed,
+      gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed,
       mapId: this.map.id,
       squad: this.squad.map((unit) => unit.id),
       offers: this.offers.map((reward) => reward.id),
       rewards: this.rewards.map((reward) => reward.id),
       rewardSeed: this.drawRewards.seed(),
-      towers: this.towers.map(({ unit, spent, ...tower }) => ({ ...tower, unitId: unit.id })),
+      towers: this.towers.map(({ unit, level, spent, ...tower }) => tower),
+      stats: {
+        ...this.stats,
+        defenders: this.stats.defenders.map(({ name, spent, refunded, ...entry }) => ({ ...entry })),
+      },
       enemies: this.enemies.map((enemy) => ({ ...enemy })),
       effects: this.effects.map((effect) => ({ ...effect })),
       pending: [...this.pending],
     }
   }
+  // Expects data that has already been checked. See decodeRun.
   static restore(saved: RunSnapshot): Game {
     const map = maps.find((entry) => entry.id === saved.mapId)
     if (!map) throw new Error('Unknown map')
     const game = new Game(saved.squad, saved.rewardSeed, map)
-    const { gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed } = saved
+    const { gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed } = saved
     Object.assign(game, {
-      gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed,
+      gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed,
     })
     game.offers = saved.offers.map(rewardById)
     game.rewards = saved.rewards.map(rewardById)
@@ -137,16 +170,17 @@ export class Game {
       const { gold: _gold, lives: _lives, ...modifiers } = rewardBonus(id)
       Object.assign(game.modifiers, modifiers)
     }
-    game.towers = saved.towers.map(({ unitId, ...rest }) => {
-      const tower = { ...rest, unit: member(unitId), level: 1, spent: member(unitId).cost }
-      while (tower.level < rest.level) {
-        const upgrade = upgradeFor(tower)
-        if (!upgrade) throw new Error('Unknown upgrade level')
-        tower.unit = upgrade.unit
-        tower.spent += upgrade.cost
-        tower.level++
-      }
-      return tower
+    const defenders = saved.stats.defenders.map((entry) => {
+      const { spent } = atLevel(entry.unitId, entry.level)
+      const refunded = entry.sold ? refundFor(spent) : 0
+      return { ...entry, name: member(entry.unitId).name, spent, refunded }
+    })
+    game.stats = { ...saved.stats, defenders }
+    // Every deployment adds one entry, so ids run from 1 without gaps.
+    game.nextTowerId = defenders.length + 1
+    game.towers = saved.towers.map((tower) => {
+      const { unitId, level } = defenders[tower.id - 1]
+      return { ...tower, ...atLevel(unitId, level) }
     })
     game.enemies = saved.enemies.map((enemy) => ({ ...enemy }))
     game.effects = saved.effects.map((effect) => ({ ...effect }))
@@ -204,7 +238,9 @@ export class Game {
   place(x: number, y: number, unit = this.squad[0]) {
     if (!this.canPlace(x, y, unit)) return false
     this.gold -= unit.cost
-    this.towers.push({ id: this.nextTowerId++, spent: unit.cost, x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
+    const id = this.nextTowerId++
+    this.towers.push({ id, spent: unit.cost, x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
+    recordDeploy(this.stats, { id, unitId: unit.id, name: unit.name, cost: unit.cost })
     return true
   }
   upgrade(tower: Tower) {
@@ -215,14 +251,17 @@ export class Game {
     tower.spent += upgrade.cost
     tower.unit = upgrade.unit
     tower.level++
+    recordUpgrade(this.stats, tower.id, tower.level, upgrade.cost)
     return true
   }
   refund(tower: Tower) {
-    return Math.floor(tower.spent * refundRate + timerEpsilon)
+    return refundFor(tower.spent)
   }
   sell(tower: Tower) {
     if ((this.phase !== 'ready' && this.phase !== 'active') || !this.towers.includes(tower)) return false
-    this.gold += this.refund(tower)
+    const refund = this.refund(tower)
+    this.gold += refund
+    recordSale(this.stats, tower.id, refund)
     this.towers = this.towers.filter((other) => other !== tower)
     return true
   }
@@ -295,14 +334,18 @@ export class Game {
     return (60 + this.wave * 5) * enemyStats[enemy.kind].speedMultiplier *
       (this.buff === 'Speed' ? 1.35 : 1) * (enemy.enraged ? boss.speedBoost : 1) * (1 - enemy.slow)
   }
-  private damage(enemy: Enemy, amount: number, type: Character['type'], piercesArmor = false) {
+  private damage(
+    enemy: Enemy, amount: number, type: Character['type'], ownerId?: number, piercesArmor = false,
+  ) {
     const resisted = (type === 'Physical' && this.buff === 'Armor' && !piercesArmor) ||
       (type === 'Magic' && this.buff === 'Magic resist')
     const adjusted = amount * this.modifiers.damageMultiplier * (resisted ? 0.6 : 1)
     const absorbed = Math.min(enemy.shield, adjusted)
+    const health = enemy.hp
     enemy.shield -= absorbed
     enemy.hp -= adjusted - absorbed
-    if (enemy.hp <= timerEpsilon) {
+    const killed = enemy.hp <= timerEpsilon
+    if (killed) {
       enemy.hp = 0
       const killGold = this.towers.some((tower) => tower.unit.id === 'H') ? 5 : 4
       this.gold += killGold + this.modifiers.killGoldBonus
@@ -312,6 +355,10 @@ export class Game {
       }
     } else if (enemy.kind === 'boss' && enemy.hp <= enemy.maxHp * boss.enrageAt) {
       enemy.enraged = true
+    }
+    // Health and shield actually removed, so overkill does not count.
+    if (ownerId !== undefined) {
+      recordDamage(this.stats, ownerId, absorbed + health - enemy.hp, killed)
     }
   }
   private enemiesNear(center: Point, radius: number) {
@@ -326,7 +373,7 @@ export class Game {
       x: tower.x, y: tower.y, tx: enemy.x, ty: enemy.y,
       life: 0.12, color: unit.color, source: unit.id,
     })
-    this.damage(enemy, damage, unit.type, piercesArmor)
+    this.damage(enemy, damage, unit.type, tower.id, piercesArmor)
   }
   private attack(tower: Tower, nearby: Enemy[]) {
     const unit = tower.unit
@@ -343,7 +390,7 @@ export class Game {
       case 'B': {
         const { x, y } = this.positionAt(this.progress(target) + this.enemySpeed(target) * charge.delay)
         this.effects.push({
-          kind: 'charge', x, y, radius: charge.radius, life: charge.delay,
+          kind: 'charge', ownerId: tower.id, x, y, radius: charge.radius, life: charge.delay,
           damage: unit.damage, damageType: unit.type, cluster: mastered,
         })
         break
@@ -351,7 +398,7 @@ export class Game {
       case 'C': {
         const { x, y } = target
         const { radius, slow } = mastered ? tarSlick : { radius: 75, slow: 0.45 }
-        this.effects.push({ kind: 'oil', x, y, radius, life: 3, slow })
+        this.effects.push({ kind: 'oil', ownerId: tower.id, x, y, radius, life: 3, slow })
         for (const enemy of this.enemiesNear(target, radius)) this.impact(tower, enemy)
         break
       }
@@ -363,14 +410,21 @@ export class Game {
         const pull = mastered ? gravityWell.pull : 70
         for (const enemy of affected) {
           this.impact(tower, enemy)
-          Object.assign(enemy, this.positionAt(Math.max(anchor, this.progress(enemy) - pull)))
+          const before = this.progress(enemy)
+          Object.assign(enemy, this.positionAt(Math.max(anchor, before - pull)))
+          if (enemy.hp > 0) {
+            recordPull(this.stats, tower.id, Math.max(0, before - this.progress(enemy)))
+          }
         }
         break
       }
       case 'E': {
         const ignited = mastered ? this.enemiesNear(target, wildfireRadius) : [target]
         this.impact(tower, target)
-        for (const enemy of ignited) enemy.burn = 3
+        for (const enemy of ignited) {
+          enemy.burn = 3
+          enemy.burnOwnerId = tower.id
+        }
         break
       }
       case 'F': {
@@ -411,11 +465,11 @@ export class Game {
       } else if (effect.kind === 'charge') {
         this.addEffect('blast', effect, effect.radius, 0.35)
         for (const enemy of this.enemiesNear(effect, effect.radius)) {
-          this.damage(enemy, effect.damage, effect.damageType)
+          this.damage(enemy, effect.damage, effect.damageType, effect.ownerId)
         }
         if (effect.cluster) {
           this.effects.push({
-            kind: 'charge', x: effect.x, y: effect.y, radius: clusterCharge.radius,
+            kind: 'charge', ownerId: effect.ownerId, x: effect.x, y: effect.y, radius: clusterCharge.radius,
             life: clusterCharge.delay, damage: effect.damage * clusterCharge.damageRatio,
             damageType: effect.damageType,
           })
@@ -423,15 +477,21 @@ export class Game {
       }
     }
   }
+  // Returns the slick that gets the credit: the strongest, then the longest lasting, then the earliest.
   private updateSlow(enemy: Enemy) {
     enemy.duration = 0
     enemy.slow = 0
+    let strongest: Oil | undefined
     for (const effect of this.effects) {
       if (effect.kind === 'oil' && distance(enemy, effect) <= effect.radius) {
         enemy.duration = Math.max(enemy.duration, effect.life)
         enemy.slow = Math.max(enemy.slow, effect.slow)
+        if (!strongest || (effect.slow - strongest.slow || effect.life - strongest.life) > 0) {
+          strongest = effect
+        }
       }
     }
+    return strongest
   }
   private healAllies(healer: Enemy) {
     if (healer.hp <= 0 || healer.kind !== 'healer') return
@@ -446,6 +506,7 @@ export class Game {
   }
   private tick() {
     const { path } = this.map
+    recordCombatTime(this.stats, step)
     this.shots = this.shots.filter((shot) => (shot.life = remaining(shot.life)) > 0)
     if (this.pending.length && (this.spawnIn -= step) <= timerEpsilon) {
       const kind = this.pending.shift()!
@@ -459,7 +520,9 @@ export class Game {
     }
     this.advanceEffects()
     for (const enemy of this.enemies) {
-      if (enemy.hp > 0 && enemy.burn > 0) this.damage(enemy, 2 * Math.min(step, enemy.burn), 'Magic')
+      if (enemy.hp > 0 && enemy.burn > 0) {
+        this.damage(enemy, 2 * Math.min(step, enemy.burn), 'Magic', enemy.burnOwnerId)
+      }
       enemy.burn = remaining(enemy.burn)
       enemy.healFlash = remaining(enemy.healFlash)
       this.updateSlow(enemy)
@@ -476,10 +539,13 @@ export class Game {
     for (const enemy of this.enemies) this.healAllies(enemy)
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue
-      this.updateSlow(enemy)
+      const slick = this.updateSlow(enemy)
+      if (slick) recordSlow(this.stats, slick.ownerId, step)
       Object.assign(enemy, this.positionAt(this.progress(enemy) + this.enemySpeed(enemy) * step))
       if (enemy.next < path.length) continue
-      this.lives = Math.max(0, this.lives - (enemy.kind === 'boss' ? boss.escapeLives : 1))
+      const lost = Math.min(this.lives, enemy.kind === 'boss' ? boss.escapeLives : 1)
+      this.lives -= lost
+      recordLeak(this.stats, lost)
       if (this.lives === 0) {
         this.phase = 'lost'
         this.shots = []

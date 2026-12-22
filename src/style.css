@@ -70,7 +70,7 @@ section {
 }
 #board {
   position: relative;
-  align-self: center;
+  align-self: start;
   outline: 3px solid #121828;
   border-color: #978069;
 }
@@ -468,6 +468,15 @@ h2 {
   #training { grid-template-columns: repeat(3, 1fr); }
   #priority, #upgradeInfo { grid-column: 1/-1; }
   #targeting { grid-template-columns: repeat(4, 1fr); }
+  /* Room for two lines, so a longer label does not change the button size. */
+  #upgrade, #sell, #deploy { height: 60px; line-height: 1; }
+}
+/* The panel buttons must stay under the finger while levels and labels change. */
+#upgrade, #sell, #deploy { touch-action: manipulation; }
+#battle { overflow-anchor: none; }
+body:has(#battle:not([hidden])) { align-items: start; }
+@media (min-width: 841px) {
+  #battle aside:has(#training:not([hidden])) #portrait { flex: none; height: 80px; }
 }
 #foes, #foes span {
   display: flex;
@@ -489,8 +498,9 @@ h2 {
 #saveNote {
   color: #ffb48f;
   font: 14px/1.4 system-ui;
-  margin-top: 12px;
+  margin-bottom: 8px;
 }
+#saveNote:empty { margin: 0; }
 #saved {
   width: min(460px, 94vw);
   border: 3px solid #95816c;
@@ -502,7 +512,8 @@ h2 {
 }
 #saved::backdrop { background: #080c1ace; }
 #saved h2 { font-size: 38px; }
-#saved p { font: 16px/1.5 system-ui; margin: 10px 0 16px; }
+/* Phones hide paragraphs to save room, but this one says what the dialog is about. */
+#saved p { display: block; font: 16px/1.5 system-ui; margin: 10px 0 16px; }
 #saved button { min-height: 48px; padding: 8px 16px; margin: 4px; font-size: 24px; }
 #resume { background: #216754; border-color: #61b997; }
 
@@ -553,4 +564,20 @@ h2 {
   #offers { grid-template-columns: 1fr; gap: 8px; }
   #offers button { padding: 12px; }
   #offers span { margin-bottom: 4px; }
+}
+
+#toReport { min-height: 44px; margin-top: 10px; font-size: 22px; }
+#report { margin-top: 18px; }
+#report:focus-visible { outline: 3px solid #fff5ac; outline-offset: 2px; }
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  #message { margin-bottom: 2px; font-size: 44px; }
+  #toReport { margin-top: 6px; }
 }
