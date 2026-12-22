@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Briarwatch</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
+        <div class="stat"><canvas id="heart"></canvas><span id="lives"></span></div>
+        <div class="stat"><canvas id="coin"></canvas><span id="gold"></span></div>
+        <div class="stat"><canvas id="flag"></canvas>Wave <span id="wave"></span></div>
+      </header>
+      <section>
+        <div id="board" aria-label="Forest battlefield">
+          <div id="overlay" hidden>
+            <h2 id="message"></h2>
+            <button id="again">Play again</button>
+          </div>
+        </div>
+        <aside>
+          <small>YOUR DEFENDER</small>
+          <div id="portrait"><canvas id="hero"></canvas></div>
+          <div class="row">
+            Rowan <strong><canvas id="price"></canvas><span id="cost"></span></strong>
+          </div>
+          <p>Forest archer</p>
+          <div class="hint" id="hint" role="status"></div>
+          <button id="start"></button>
+        </aside>
+      </section>
+      <footer>
+        <span>✦ &nbsp; Mosswood Pass</span>
+        <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
+        <button id="reset">Restart</button>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

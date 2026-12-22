@@ -6,13 +6,13 @@ Build a browser-based pixel-art tower defense game for friends. Keep deployment 
 
 ## Architecture and Verification
 
-Use Phaser, TypeScript, Vite, and Vitest. Separate simulation from rendering. Define characters as data. Use `src/`, `tests/*.test.ts`, and `public/assets/`. Use two spaces, PascalCase classes, and camelCase functions and variables. Add regression tests for fixes. Document and verify setup and commands when scaffolding the game.
+Use Phaser, TypeScript, Vite, and Vitest. Separate simulation from rendering. Define characters as data. Use `src/`, `tests/*.test.ts`, and `public/assets/`. Use two spaces, PascalCase classes, and camelCase functions and variables. Add regression tests for fixes. Run checks locally. Keep GitHub Actions disabled to conserve minutes.
 
 Use focused imperative commits. PRs should explain changes, link issues, report checks, and show visible changes with screenshots.
 
 ## Agent Roles
 
-Astra (`gpt-6.3-astra`) orchestrates the work, writes plans, owns integration, and reviews diffs and test results. For now, use one Sol implementation worker (`gpt-6.2-sol`, high reasoning). Once the owner enables parallel work, Astra may also assign one Terra worker (`gpt-6.1-terra`, high reasoning) to independent UI and visual QA. Across the repository, cap concurrency at one Sol and one Terra. Workers may never delegate.
+Astra (`gpt-6.3-astra`) orchestrates the work, writes plans, owns integration, and reviews diffs and test results. For now, use one Sol implementation worker (`gpt-6.2-sol`, high reasoning). Once the owner enables parallel local work, Astra may also assign one Terra worker (`gpt-6.1-terra`, high reasoning) to independent UI and visual QA. Locally, cap concurrency at one Sol and one Terra. External collaborators do not count toward local slots. Workers may never delegate.
 
 Conserve the five-hour budget. Assign disjoint files, acceptance criteria, and checks. Workers report changes, results, and reasons for skipped checks.
 
