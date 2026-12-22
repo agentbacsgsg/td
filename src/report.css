@@ -1,0 +1,130 @@
+.run-report {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  text-align: left;
+  color: #fff1cc;
+  background: #151b2b;
+  border: 3px solid #71665f;
+  border-radius: 9px;
+  box-shadow: 0 5px #0a101c, inset 0 2px #ffffff12;
+  font: 14px/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.run-report h2,
+.run-report h3 {
+  margin: 0;
+  font-family: 'Jersey 10', monospace;
+  font-weight: 400;
+  line-height: 1;
+  color: #ffda85;
+}
+
+.run-report h2 {
+  font-size: 38px;
+}
+
+.run-report h3 {
+  margin: 14px 0 8px;
+  font-size: 26px;
+}
+
+.run-report dl,
+.run-report dd,
+.run-report ol {
+  margin: 0;
+  padding: 0;
+}
+
+.run-report dl {
+  display: grid;
+}
+
+.run-report dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.run-report dt {
+  color: #b9c4d8;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.run-report dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-report .report-totals {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.run-report .report-totals > div {
+  padding: 5px 6px;
+  background: #22283d;
+  border: 2px solid #48516b;
+  border-radius: 6px;
+}
+
+.run-report .report-totals dd {
+  color: #ffda85;
+  font-size: 18px;
+}
+
+.run-report .report-defenders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 8px;
+  list-style: none;
+}
+
+.run-report .report-entry {
+  min-width: 0;
+  padding: 6px 8px 8px;
+  background: #22283d;
+  border: 2px solid #48516b;
+  border-radius: 6px;
+}
+
+.run-report .report-sold {
+  border-style: dashed;
+  border-color: #b77a5c;
+}
+
+.run-report h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.run-report .report-name {
+  font: 23px/1 'Jersey 10', monospace;
+  color: #ffda85;
+}
+
+.run-report .report-level {
+  color: #a7e5b7;
+}
+
+.run-report .report-tag {
+  padding: 0 6px;
+  color: #2c2533;
+  background: #ffe294;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.run-report .report-figures {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 5px 4px;
+}
