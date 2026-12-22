@@ -441,3 +441,51 @@
     --picker-columns: 3;
   }
 }
+
+.picker-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#mapChoice {
+  color: #a7e5b7;
+  font-size: clamp(18px, 3vw, 26px);
+  padding-inline: 10px;
+}
+@media (max-width: 560px) {
+  .squad-picker .picker-title h1 { font-size: 27px; }
+  #mapChoice { padding-inline: 5px; max-width: 49%; flex-shrink: 0; }
+}
+#atlas {
+  width: min(94vw, 920px);
+  max-height: 94dvh;
+  background: #171e30;
+  border: 3px solid #95816c;
+  border-radius: 10px;
+  padding: 18px;
+  text-align: center;
+  color: #ffdd8a;
+}
+#atlas::backdrop { background: #080c1ace; }
+#atlas h2 { font-size: 42px; }
+#routes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#routes button {
+  padding: 5px;
+  color: #fff1cc;
+  font-size: 28px;
+}
+#routes canvas { width: 100%; margin-bottom: 6px; }
+#routes [aria-pressed=true] { border-color: #ffdf88; background: #493e45; }
+#routes button:focus-visible { outline: 3px solid #a7e5b7; outline-offset: 2px; }
+@media (max-width: 650px) {
+  #routes { grid-template-columns: 1fr; }
+  #routes button { display: flex; align-items: center; gap: 12px; font-size: 23px; }
+  #routes canvas { width: 52%; margin: 0; }
+}

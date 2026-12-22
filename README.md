@@ -6,9 +6,15 @@
 
 ## Play locally
 
-Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. For a standalone Windows copy, run `npm run offline` and open `private/Briarwatch-buffs.html` in a browser.
+Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. For a standalone Windows copy, run `npm run offline` and open the printed `private/Briarwatch-v<version>.html` file in a browser.
 
-Pick six cards and start the run. Select a defender below the map or press 1–6. Click or tap grass to spend gold on a deployment. You can place multiple copies. Try Tess and Capri near bends, then start the first wave. Each later wave starts after five seconds unless paused. Start now skips the wait. Double speed affects combat only. Every escape costs a life. Kill slimes to fund more defenders. Use Restart or Play again to revisit your squad. The previous six stay selected until you reload or close the page.
+1. Open **Map** to preview Mosswood Pass, Amber Ravine and Frostmere. Choose six different defenders, then start a run.
+2. Select a defender below the map or press 1–6. Tap open ground to deploy. You can place multiple copies. Try Yusuf and Capri near bends.
+3. Tap a deployed defender to see its range, next upgrade and price. Level 2 improves stats. Level 3 unlocks a special ability for that copy. Tap **Back to deployment** to build again.
+4. Start wave one. Double speed affects combat only. Later waves start after five unpaused seconds unless you start them early.
+5. Watch for runners, tanks, shielded enemies and healers. Each escape costs one life, or three for a boss. The bosses in waves 2 and 4 speed up at half health.
+6. Defeat a boss and finish its wave to choose one of three rewards. The countdown waits for your choice. Open the reward summary below the lineup to review your picks.
+7. Clear wave five with lives remaining to win. Restart or Play again returns to the picker with your previous squad and map selected. Gold, lives, defenders and bonuses reset.
 
 ![Defenders in combat](docs/preview.png)
 

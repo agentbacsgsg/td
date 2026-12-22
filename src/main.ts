@@ -1,6 +1,10 @@
+import { maps } from './maps'
+import { bossName } from './enemies'
+import { drawFoe, previewWave } from './foes'
 import Phaser from 'phaser'
-import { Game, WAVES } from './simulation'
-import { drawIcons, landscape, figure, portrait, slime, sprite } from './art'
+import { upgradeFor } from './upgrades'
+import { Game, WAVES, type Tower } from './simulation'
+import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
@@ -25,6 +29,7 @@ function drawEffects(c: CanvasRenderingContext2D, game: Game) {
       oil: '#393572',
       pull: '#8136d3',
       strike: '#ffd231',
+      whirlwind: '#e3edff',
     }[kind]
     c.save()
     c.beginPath()
@@ -51,6 +56,13 @@ function drawEffects(c: CanvasRenderingContext2D, game: Game) {
         c.arc(x, y, 18 * i, i + life * 8, i + life * 8 + 4)
         c.stroke()
       }
+    } else if (kind === 'whirlwind') {
+      c.lineWidth = 5
+      for (const start of [0, Math.PI]) {
+        c.beginPath()
+        c.arc(x, y, radius - 6, start + life * 15, start + life * 15 + 2)
+        c.stroke()
+      }
     } else if (kind === 'oil') {
       c.fillStyle = '#98e8eb'
       for (let i = 1; i <= 12; i++) {
@@ -75,20 +87,89 @@ class Battle extends Phaser.Scene {
   private speed = 1
   private paused = false
   private pointer?: { x: number; y: number }
-  private terrain = landscape()
+  private terrains = maps.map(map => landscape(map))
+  private terrain = this.terrains[0]
+  private mapIndex = 0
+
+  private setupMaps() {
+    const dialog = el('atlas') as HTMLDialogElement
+    const trigger = button('mapChoice')
+    const selectMap = (index: number) => {
+      this.mapIndex = index
+      trigger.textContent = 'Map · ' + maps[index].name + ' ▾'
+      dialog.close()
+    }
+    const routes = maps.map((map, i) => {
+      const route = document.createElement('button')
+      const title = document.createElement('span')
+      title.textContent = map.name
+      route.append(this.terrains[i], title)
+      route.onclick = () => selectMap(i)
+      return route
+    })
+    el('routes').replaceChildren(...routes)
+    selectMap(0)
+    trigger.onclick = () => {
+      routes.forEach((route, i) => route.setAttribute('aria-pressed', String(i === this.mapIndex)))
+      dialog.showModal()
+      routes[this.mapIndex].focus()
+    }
+    button('closeAtlas').onclick = () => dialog.close()
+  }
   private surface!: CanvasRenderingContext2D
+  private preview = 0
   private notice = ''
   private until = 0
 
   private selected!: Character
-  private select(unit: Character) {
+  private inspecting?: Tower
+  private loot = el('loot') as HTMLDialogElement
+
+  private offerRewards() {
+    const g = this.run
+    el('vanquished').textContent = bossName(g.wave) + ' defeated'
+    el('offers').replaceChildren(...g.offers.map(reward => {
+      const card = document.createElement('button')
+      const title = document.createElement('span')
+      title.textContent = reward.name
+      card.append(title, reward.description)
+      card.onclick = () => {
+        if (!g.chooseReward(reward.id)) return
+        this.loot.close()
+        const inventory = el('inventory')
+        inventory.hidden = false
+        inventory.querySelector('summary')!.textContent = '✦ ' + g.rewards.map(r => r.name).join(' · ')
+        inventory.querySelector('div')!.replaceChildren(...g.rewards.map(r => {
+          const row = document.createElement('div')
+          row.textContent = r.name + ' · ' + r.description
+          return row
+        }))
+        this.select(this.selected, this.inspecting)
+        this.pointer = undefined
+      }
+      return card
+    }))
+    this.loot.showModal()
+  }
+
+  private select(unit: Character, tower?: Tower) {
+    this.inspecting = tower
+    el('training').hidden = !tower
+    el('cost').parentElement!.hidden = !!tower
+    if (tower) {
+      const next = upgradeFor(tower)
+      el('upgradeInfo').textContent = !next ? 'Maximum level reached'
+        : tower.level === 1 ? 'Next · ' + stats(this.run.effectiveStats(next.unit)) : next.unit.ability
+      button('upgrade').hidden = !next
+      if (next) button('upgrade').textContent = 'Upgrade · ' + next.cost + ' gold'
+    }
     this.selected = unit
     this.until = 0
     portrait(el('hero') as HTMLCanvasElement, unit.id)
     el('cost').textContent = String(unit.cost)
-    el('name').textContent = unit.name
+    el('name').textContent = unit.name + (tower ? ' · Lv ' + tower.level : '')
     el('role').textContent = unit.role
-    el('stats').textContent = stats(unit)
+    el('stats').textContent = stats(this.run.effectiveStats(unit))
     el('ability').textContent = unit.ability
     for (const item of el('lineup').querySelectorAll('button')) {
       item.setAttribute('aria-pressed', String(item.dataset.id === unit.id))
@@ -96,6 +177,7 @@ class Battle extends Phaser.Scene {
   }
 
   create() {
+    this.loot.oncancel = event => event.preventDefault()
     const cover = el('cover') as HTMLCanvasElement
     cover.getContext('2d')!.drawImage(this.terrain, 0, 0)
     const open = setupPicker(
@@ -111,6 +193,7 @@ class Battle extends Phaser.Scene {
         button('choose').focus()
       },
     )
+    this.setupMaps()
     const choose = () => {
       show('picker')
       open()
@@ -118,7 +201,7 @@ class Battle extends Phaser.Scene {
     button('choose').onclick = choose
     choose()
     window.addEventListener('keydown', (e) => {
-      if (el('battle').hidden || e.altKey || e.ctrlKey || e.metaKey) return
+      if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       const unit = this.run.squad[Number(e.key) - 1]
       if (unit) this.select(unit)
     })
@@ -128,24 +211,44 @@ class Battle extends Phaser.Scene {
     this.surface.imageSmoothingEnabled = false
     this.add.image(0, 0, 'board').setOrigin(0)
     const aim = (p: Phaser.Input.Pointer) => {
-      this.pointer = { x: Math.round(p.x / 16) * 16, y: Math.round(p.y / 16) * 16 }
+      const rect = this.game.canvas.getBoundingClientRect()
+      const event = "changedTouches" in p.event ? p.event.changedTouches[0] : p.event
+      if (!event) return
+      this.pointer = {
+        x: Math.round((event.clientX - rect.left) * 50 / rect.width) * 16,
+        y: Math.round((event.clientY - rect.top) * 30 / rect.height) * 16,
+      }
     }
     this.input.on('pointermove', aim)
     this.input.on('gameout', () => (this.pointer = undefined))
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (el('battle').hidden || this.paused || this.finished || !p.leftButtonDown()) return
+      if (el('battle').hidden || this.loot.open || this.paused || this.finished || !p.leftButtonDown()) return
       aim(p)
       const { x, y } = this.pointer!
+      const target = this.run.towers.find(t => Math.hypot(t.x - x, t.y - y) < 20)
+      if (target) {
+        this.select(target.unit, target)
+        return
+      }
+      if (this.inspecting) {
+        this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
+        return
+      }
       const ok = this.run.place(x, y, this.selected)
       this.notice = ok
         ? this.selected.name + ' deployed!'
         : this.run.gold < this.selected.cost
           ? 'Earn more gold by defeating slimes.'
-          : 'Choose open grass away from the path and defenders.'
+          : 'Choose open ground away from the path and defenders.'
       this.until = this.time.now + 1500
       if (!p.wasTouch) return
       this.pointer = undefined
     })
+    button('deploy').onclick = () => this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
+    button('upgrade').onclick = () => {
+      const tower = this.inspecting
+      if (!this.paused && tower && this.run.upgrade(tower)) this.select(tower.unit, tower)
+    }
     button('start').onclick = () => {
       this.until = 0
       if (!this.paused) this.run.startWave()
@@ -167,7 +270,15 @@ class Battle extends Phaser.Scene {
   }
 
   private resetRun(ids: string[]) {
-    this.run = new Game(ids)
+    const map = maps[this.mapIndex]
+    this.terrain = this.terrains[this.mapIndex]
+    this.run = new Game(ids, crypto.getRandomValues(new Uint32Array(1))[0], map)
+    el('location').textContent = '✦ ' + map.name
+    el('board').setAttribute('aria-label', map.name + ' battlefield')
+    el('inventory').hidden = true
+    el('inventory').removeAttribute('open')
+    el('inventory').querySelector('div')!.replaceChildren()
+    el('inventory').querySelector('summary')!.textContent = ''
     el('lineup').replaceChildren(
       ...this.run.squad.map((unit, i) => {
         const item = document.createElement('button')
@@ -201,10 +312,31 @@ class Battle extends Phaser.Scene {
     if (el('battle').hidden) return
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
+    if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)
     drawEffects(c, g)
     for (const t of g.towers) {
+      if (t === this.inspecting) {
+        c.beginPath()
+        c.arc(t.x, t.y, g.effectiveStats(t.unit).range, 0, Math.PI * 2)
+        c.fillStyle = '#fff5b433'
+        c.fill()
+        c.strokeStyle = '#ffe488'
+        c.lineWidth = 2
+        c.stroke()
+        c.strokeRect(t.x - 18, t.y - 22, 36, 36)
+      }
+      if (t.level > 1) {
+        for (let i = 0; i < t.level; i++) {
+          const x = t.x + 8 * i - 4 * t.level
+          const y = Math.max(0, t.y - 30)
+          c.fillStyle = '#28233c'
+          c.fillRect(x, y, 8, 8)
+          c.fillStyle = '#ffda63'
+          c.fillRect(x + 1, y + 1, 6, 6)
+        }
+      }
       c.fillStyle = '#33553c88'
       c.fillRect(t.x - 14, t.y + 7, 29, 7)
       sprite(c, figure(t.unit.id), t.x - 16, t.y - 20, 2)
@@ -220,19 +352,51 @@ class Battle extends Phaser.Scene {
         y = Math.round(e.y)
       c.fillStyle = '#90503188'
       c.fillRect(x - 10, y + 5, 20, 5)
-      sprite(c, slime, x - 11, y - 11 - Math.round(Math.abs(Math.sin((x + y) / 14)) * 4), 2)
+      const boss = e.kind === 'boss'
+      const top = y - (boss ? 60 : e.kind === 'tank' ? 34 : 22)
+      if (e.enraged) {
+        c.fillStyle = '#ff613388'
+        c.beginPath()
+        c.arc(x, y - 18, 36, 0, Math.PI * 2)
+        c.fill()
+      }
+      drawFoe(c, e.kind, x, y - Math.round(Math.abs(Math.sin((x + y) / 14)) * 4))
+      if (e.shield > 0) {
+        c.strokeStyle = '#94efff'
+        c.lineWidth = 3
+        c.beginPath()
+        c.arc(x, y - 3, 15, 0, Math.PI * 2)
+        c.stroke()
+      }
+      if (e.healFlash > 0) {
+        c.fillStyle = '#b1ff90'
+        c.fillRect(x + 13, top - 4, 5, 13)
+        c.fillRect(x + 9, top, 13, 5)
+      }
       if (e.burn > 0) {
         c.fillStyle = '#ff592d'
-        c.fillRect(x - 5, y - 31, 10, 10)
+        c.fillRect(x - 5, top - 9, 10, 10)
         c.fillStyle = '#ffe158'
-        c.fillRect(x - 2, y - 34, 4, 11)
+        c.fillRect(x - 2, top - 12, 4, 11)
       }
       c.fillStyle = '#322339'
-      c.fillRect(x - 12, y - 22, 24, 5)
+      const halfWidth = boss ? 30 : 12
+      c.fillRect(x - halfWidth, top, halfWidth * 2, 5)
       c.fillStyle = e.duration > 0 ? '#98fcff' : '#f66'
-      c.fillRect(x - 11, y - 21, Math.ceil((22 * e.hp) / e.maxHp), 3)
+      c.fillRect(x - halfWidth + 1, top + 1, Math.ceil(((halfWidth * 2 - 2) * e.hp) / e.maxHp), 3)
     }
     for (const s of g.shots) {
+      if (s.source === 'G') {
+        c.fillStyle = s.color
+        for (const side of [-1, 1]) {
+          c.beginPath()
+          c.moveTo(s.tx - side * 16, s.ty - 15)
+          c.quadraticCurveTo(s.tx + side * 6, s.ty - 2, s.tx + side * 14, s.ty + 14)
+          c.lineTo(s.tx - side * 3, s.ty + 2)
+          c.fill()
+        }
+        continue
+      }
       c.beginPath()
       c.moveTo(s.x, s.y)
       c.lineTo(s.tx, s.ty)
@@ -240,11 +404,11 @@ class Battle extends Phaser.Scene {
       c.strokeStyle = s.color
       c.stroke()
     }
-    if (this.pointer && !this.finished && !this.paused) {
+    if (this.pointer && !this.inspecting && !this.finished && !this.paused) {
       const { x, y } = this.pointer
       const valid = g.canPlace(x, y, this.selected)
       c.beginPath()
-      c.arc(x, y, this.selected.range, 0, 2 * Math.PI)
+      c.arc(x, y, g.effectiveStats(this.selected).range, 0, 2 * Math.PI)
       c.fillStyle = valid ? '#d8ffcd45' : '#ff504736'
       c.strokeStyle = valid ? '#edffcd' : '#b93638'
       c.lineWidth = 2
@@ -257,8 +421,26 @@ class Battle extends Phaser.Scene {
     const write = (id: string, value: string | number) => {
       if (el(id).textContent !== String(value)) el(id).textContent = String(value)
     }
-    const ready = g.phase === 'ready'
-    write('wave', (ready ? g.wave + 1 : g.wave) + ' / ' + WAVES)
+    const ready = g.phase === 'ready' || g.phase === 'reward'
+    if (this.inspecting) {
+      const next = upgradeFor(this.inspecting)
+      button('upgrade').disabled = this.paused || this.finished || this.loot.open || !next || g.gold < next.cost
+    }
+    el('hint').hidden = !!this.inspecting
+    const wave = ready ? g.wave + 1 : g.wave
+    if (wave !== this.preview) {
+      previewWave(wave)
+      this.preview = wave
+    }
+    const bossStatus = document.querySelector('#boss b')
+    if (bossStatus) {
+      const boss = g.enemies.find(enemy => enemy.kind === 'boss')
+      const label = boss
+        ? (boss.enraged ? 'Enraged · ' : '') + Math.ceil(boss.hp) + ' HP'
+        : !ready && g.bossDefeated ? 'Defeated' : 'Boss · 3 lives'
+      if (bossStatus.textContent !== label) bossStatus.textContent = label
+    }
+    write('wave', wave + ' / ' + WAVES)
     write('buff', (ready ? 'Up next · ' : '') + g.buff)
     write('buffInfo', modifiers[g.buff])
     write('gold', g.gold)
@@ -266,7 +448,7 @@ class Battle extends Phaser.Scene {
     write('speed', this.speed + '×')
     write('pause', this.paused ? 'Resume' : 'Pause')
     button('pause').disabled = this.finished || !g.wave
-    button('start').disabled = !ready || this.paused
+    button('start').disabled = g.phase !== 'ready' || this.paused
     write(
       'start',
       this.finished
@@ -284,8 +466,8 @@ class Battle extends Phaser.Scene {
         : time < this.until
           ? this.notice
           : g.gold < this.selected.cost
-            ? 'Defeat slimes to earn gold for more defenders.'
-            : 'Tap grass to deploy.',
+            ? 'Tap a defender to upgrade. Earn gold from kills.'
+            : 'Tap open ground to deploy or a defender to upgrade.',
     )
     el('overlay').hidden = !this.paused && !this.finished
     write('message', this.paused ? 'Paused' : g.phase === 'won' ? 'Victory!' : 'Defeat')

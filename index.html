@@ -15,6 +15,11 @@
         </div>
       </div>
       <div id="picker" hidden></div>
+      <dialog id="atlas" aria-labelledby="atlasTitle">
+        <h2 id="atlasTitle">Choose a map</h2>
+        <div id="routes"></div>
+        <button id="closeAtlas">Back</button>
+      </dialog>
       <div id="battle" hidden>
         <header>
           <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
@@ -23,6 +28,7 @@
           <div class="stat"><canvas id="flag"></canvas>Wave <span id="wave"></span></div>
         </header>
         <div id="modifier" role="status"><span id="buff"></span><span id="buffInfo"></span></div>
+        <div id="foes" aria-label="Wave enemies"></div>
         <section>
           <div id="board" aria-label="Forest battlefield">
             <div id="overlay" hidden>
@@ -40,12 +46,27 @@
             <div id="stats"></div>
             <div id="ability"></div>
             <div class="hint" id="hint" role="status"></div>
+            <div id="training" hidden>
+              <div id="upgradeInfo"></div>
+              <button id="upgrade"></button>
+              <button id="deploy">Back to deployment</button>
+            </div>
             <button id="start"></button>
           </aside>
         </section>
         <div id="lineup" role="group" aria-label="Deploy a defender"></div>
+        <dialog id="loot" aria-labelledby="lootTitle">
+          <div id="vanquished"></div>
+          <h2 id="lootTitle">Choose a reward</h2>
+          <div id="offers"></div>
+          <div class="lootNote">Choose one for this run. The next wave will wait.</div>
+        </dialog>
+        <details id="inventory" hidden>
+          <summary></summary>
+          <div></div>
+        </details>
         <footer>
-          <span>✦ &nbsp; Mosswood Pass</span>
+          <span id="location"></span>
           <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
           <button id="reset">Restart</button>
         </footer>

@@ -89,7 +89,7 @@ export function setupPicker(
   root.classList.add('squad-picker')
   root.innerHTML = `
     <div class="picker-frame">
-      <h1>Choose your squad</h1>
+      <div class="picker-title"><h1>Choose your squad</h1><button type="button" id="mapChoice" aria-haspopup="dialog"></button></div>
       <div class="picker-roster-panel">
         <h2 id="picker-roster-title">Roster</h2>
         <div class="picker-roster-scroll">

@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 
 const read = (file) => readFile(file, 'utf8')
+const { version } = JSON.parse(await read(new URL('../package.json', import.meta.url)))
 const assets = await readdir('dist/assets')
 const asset = (name) => 'dist/assets/' + name
 const js = await read(asset(assets.find((n) => n.endsWith('.js'))))
@@ -20,6 +21,6 @@ for (const name of ['phaser/LICENSE.md', '@fontsource/jersey-10/LICENSE']) {
   html += '\n<!--\n' + (await read('node_modules/' + name)) + '\n-->'
 }
 await mkdir('private', { recursive: true })
-const output = 'private/Briarwatch-buffs.html'
+const output = `private/Briarwatch-v${version}.html`
 await writeFile(output, html)
 console.log(output)
