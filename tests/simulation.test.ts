@@ -66,3 +66,28 @@ test('frame size does not change combat and placement stays open mid-wave', () =
   expect(games[0].gold).toBeGreaterThan(COST)
   expect(games[0].enemies).toEqual(games[1].enemies)
 })
+
+import { member } from '../src/roster'
+test('only squad members deploy, including repeated copies', () => {
+  const g = new Game(['D', 'H'])
+  expect(g.place(144, 208, member('A'))).toBe(false)
+  expect(g.place(144, 208, member('H'))).toBe(false)
+  expect(g.place(144, 208)).toBe(true)
+  expect(g.place(272, 272)).toBe(true)
+  expect(g.gold).toBe(30)
+})
+test('frost reduces distance traveled', () => {
+  const g = new Game(['C'])
+  g.place(80, 80)
+  g.startWave()
+  g.update(1)
+  expect(g.enemies[0].x).toBeCloseTo(39)
+})
+test.each(['B', 'F'])('%s can hit a pair of slimes together', (id) => {
+  const g = new Game([id])
+  g.startWave()
+  g.update(1.2)
+  g.place(48, 80)
+  g.update(0.02)
+  expect(g.enemies.map((e) => e.hp)).toEqual(Array(2).fill(8 - member(id).damage))
+})

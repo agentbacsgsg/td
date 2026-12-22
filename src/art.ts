@@ -206,3 +206,57 @@ export function landscape() {
   sprite(c, keep, 352, 120, 3)
   return canvas
 }
+
+// The party shares a base pose. Each outfit has its own hat, palette and weapon.
+Object.assign(colors, { i: '#6ae1ed', u: '#347bca', n: '#293f93', f: '#ff9ac6', t: '#b85286' })
+const outfits: Record<string, [string, string[], string[]]> = {
+  B: [
+    'wyork',
+    ['......y', '.....yyo', '....oyyro', '...oyyyrrr', '..krrrppprrk'],
+    ['..y', 'oyo', 'ryr', '.o', '.b', '.b', '.b', '.b', '.b', '.b'],
+  ],
+  C: [
+    'wiunk',
+    ['.......wk', '......wiuk', '.....wiiunk', '....wiuuiunk', '.kwwwwwwwwwwwk'],
+    ['.i', 'iwi', '.i', '.s', '.s', '.s', '.s', '.s', '.s', '.s'],
+  ],
+  D: [
+    'ylmgd',
+    ['..kk......kk', '..kyk....kyk', '..kyyllllyyk', '..klmmmmmmmk', '..klgggggggk'],
+    ['', '', '', '', 'o.o', 'obo', '.b', '.b'],
+  ],
+  E: [
+    'wfavk',
+    ['......w', '.....wyw', '...kkkkkkk', '..kwffffftk', '..kfaattttfk'],
+    ['.w', 'www', '.w', '..v', '..a', '..a', '..v', '..v', '.v', 'v'],
+  ],
+  F: [
+    'wyohk',
+    ['..y........y', '..yy......yy', '..oyyyyyyyyo', '..kyywyywyyk', '..kooooooook'],
+    ['..y', '.yw', 'yy', 'yyw', '.y', 'y', 'o', 'o', 'o'],
+  ],
+  G: [
+    'wshnk',
+    ['......rrr', '.....rpppr', '....ksssskk', '...kwssssshk', '..kwsshsshshk'],
+    ['..w', '.ws', '.ws', '.ws', '.ws', '.ws', 'yyy', '.b', '.b'],
+  ],
+  H: [
+    'wavnk',
+    ['..k........k', '..vk......vk', '..kvvvvvvvvk', '..kvaawaavvk', '..knnvvvvnnk'],
+    ['.v', 'vav', '.v', '.n', '.n', '.n', '.n', '.n', '.n'],
+  ],
+}
+export function figure(id: string) {
+  if (id === 'A') return hero
+  const [palette, hat, weapon] = outfits[id]
+  return hero.map((row, i) => {
+    if (i < 5) return hat[i].padEnd(17, '.')
+    const body = row.slice(0, 14).replace(/[wlmgd]/g, (key) => palette['wlmgd'.indexOf(key)])
+    return body + (weapon[i - 5] ?? '').padEnd(3, '.')
+  })
+}
+export function portrait(canvas: HTMLCanvasElement, id: string) {
+  canvas.width = 17
+  canvas.height = 16
+  sprite(canvas.getContext('2d')!, figure(id), 0, 0, 1)
+}

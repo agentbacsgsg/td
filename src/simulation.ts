@@ -1,3 +1,4 @@
+import { member, type Character } from './roster'
 export type Point = { x: number; y: number }
 export const path = [
   [0, 144],
@@ -9,11 +10,11 @@ export const path = [
   [640, 304],
   [784, 304],
 ].map(([x, y]) => ({ x, y }))
-export const archer = { cost: 45, range: 112, damage: 4, interval: 0.55 }
+const archer = member('A')
 export const { cost: COST, range: RANGE } = archer
 export const WAVES = 5
 const step = 1 / 60
-type Enemy = Point & { hp: number; maxHp: number; next: number }
+type Enemy = Point & { hp: number; maxHp: number; next: number; slow: number; duration: number }
 
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
@@ -32,17 +33,22 @@ export class Game {
   lives = 15
   wave = 0
   phase: 'ready' | 'active' | 'won' | 'lost' = 'ready'
-  towers: (Point & { cooldown: number })[] = []
+  towers: (Point & { unit: Character; cooldown: number })[] = []
   enemies: Enemy[] = []
-  shots: (Point & { tx: number; ty: number; life: number })[] = []
+  shots: (Point & { tx: number; ty: number; life: number; color: string })[] = []
   private pending = 0
   private spawnIn = 0
   private elapsed = 0
 
-  canPlace(x: number, y: number) {
+  readonly squad: readonly Character[]
+  constructor(ids: string[] = ['A']) {
+    this.squad = ids.map(member).filter((c) => !c.locked)
+  }
+  canPlace(x: number, y: number, unit = this.squad[0]) {
     return (
       (this.phase === 'ready' || this.phase === 'active') &&
-      this.gold >= COST &&
+      this.squad.includes(unit) &&
+      this.gold >= unit.cost &&
       x >= 16 &&
       x <= 784 &&
       y >= 16 &&
@@ -51,10 +57,10 @@ export class Game {
       this.towers.every((t) => distance(t, { x, y }) >= 32)
     )
   }
-  place(x: number, y: number) {
-    if (!this.canPlace(x, y)) return false
-    this.gold -= COST
-    this.towers.push({ x, y, cooldown: 0 })
+  place(x: number, y: number, unit = this.squad[0]) {
+    if (!this.canPlace(x, y, unit)) return false
+    this.gold -= unit.cost
+    this.towers.push({ x, y, unit, cooldown: 0 })
     return true
   }
   startWave() {
@@ -77,23 +83,34 @@ export class Game {
     this.shots = this.shots.filter((s) => (s.life -= step) > 0)
     if (this.pending && (this.spawnIn -= step) <= 0) {
       const hp = 4 + 4 * this.wave
-      this.enemies.push({ ...path[0], next: 1, hp, maxHp: hp })
+      this.enemies.push({ ...path[0], next: 1, slow: 0, duration: 0, hp, maxHp: hp })
       this.pending--
       this.spawnIn = 1.15 - this.wave * 0.05
     }
     for (const t of this.towers) {
       t.cooldown -= step
       if (t.cooldown > 0) continue
-      const e = this.enemies.find((e) => e.hp > 0 && distance(t, e) <= RANGE)
-      if (!e) continue
-      this.shots.push({ x: t.x, y: t.y, tx: e.x, ty: e.y, life: 0.12 })
-      t.cooldown = archer.interval
-      e.hp -= archer.damage
-      if (e.hp <= 0) this.gold += 4
+      const u = t.unit
+      const nearby = this.enemies.filter((e) => e.hp > 0 && distance(t, e) <= u.range)
+      if (!nearby.length) continue
+      const hits = u.splash
+        ? this.enemies.filter((e) => e.hp > 0 && distance(nearby[0], e) <= u.splash!)
+        : nearby.slice(0, u.targets ?? 1)
+      t.cooldown = u.interval
+      for (const e of hits) {
+        this.shots.push({ x: t.x, y: t.y, tx: e.x, ty: e.y, life: 0.12, color: u.color })
+        e.hp -= u.damage
+        if (u.slow) {
+          e.slow = u.slow
+          e.duration = 1.5
+        }
+        if (e.hp <= 0) this.gold += 4
+      }
     }
     for (const e of this.enemies) {
       if (e.hp <= 0) continue
-      let budget = (60 + this.wave * 5) * step
+      if (e.duration > 0) e.duration -= step
+      let budget = (60 + this.wave * 5) * step * (e.duration > 0 ? 1 - e.slow : 1)
       while (budget > 0 && e.next < path.length) {
         const target = path[e.next]
         const d = distance(e, target)
