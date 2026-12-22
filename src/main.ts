@@ -4,6 +4,7 @@ import { drawFoe, previewWave } from './foes'
 import Phaser from 'phaser'
 import { upgradeFor } from './upgrades'
 import { Game, WAVES, type Tower } from './simulation'
+import { RunStore } from './save'
 import { targetingModes, type Targeting } from './targeting'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
@@ -98,6 +99,7 @@ class Battle extends Phaser.Scene {
   private terrains = maps.map(map => landscape(map))
   private terrain = this.terrains[0]
   private mapIndex = 0
+  private selectMap!: (index: number) => void
 
   private setupMaps() {
     const dialog = el('atlas') as HTMLDialogElement
@@ -117,6 +119,7 @@ class Battle extends Phaser.Scene {
     })
     el('routes').replaceChildren(...routes)
     selectMap(0)
+    this.selectMap = selectMap
     trigger.onclick = () => {
       routes.forEach((route, i) => route.setAttribute('aria-pressed', String(i === this.mapIndex)))
       dialog.showModal()
@@ -132,7 +135,65 @@ class Battle extends Phaser.Scene {
   private selected!: Character
   private inspecting?: Tower
   private sellArmedAt = 0
+  private store = new RunStore(() => window.localStorage)
+  private saveIn = 0
+  private resumedSquad?: string[]
   private loot = el('loot') as HTMLDialogElement
+
+  private saveRun() {
+    if (el('battle').hidden) return
+    if (this.finished) {
+      this.store.clear()
+      return
+    }
+    if (!this.run.wave && !this.run.towers.length) return
+    el('saveNote').hidden = this.store.save(this.run.snapshot())
+  }
+
+  private offerResume(enter: () => void) {
+    const saved = this.store.load()
+    if (saved.status === 'none') return
+    const dialog = el('saved') as HTMLDialogElement
+    dialog.oncancel = event => event.preventDefault()
+    button('discard').onclick = () => {
+      this.store.clear()
+      dialog.close()
+    }
+    const found = saved.status === 'found'
+    button('resume').hidden = !found
+    el('savedTitle').textContent = found ? 'Unfinished run' : 'Saved run unavailable'
+    button('discard').textContent = found ? 'Discard and start new' : 'Start a new run'
+    if (saved.status === 'found') {
+      const { run } = saved
+      const index = maps.findIndex(map => map.id === run.mapId)
+      const wave = run.phase === 'active' ? run.wave : run.wave + 1
+      el('savedInfo').textContent = maps[index].name + ' · Wave ' + wave + ' of ' + WAVES + ' · ' + run.lives + ' lives · ' + run.gold + ' gold'
+      button('resume').onclick = () => {
+        this.selectMap(index)
+        this.resumedSquad = run.squad
+        this.beginRun(Game.restore(run))
+        // A reward choice already holds the game still.
+        this.paused = run.wave > 0 && run.phase !== 'reward'
+        dialog.close()
+        enter()
+      }
+    } else {
+      el('savedInfo').textContent = 'It is damaged or was made by a different version of the game.'
+    }
+    dialog.showModal()
+  }
+
+  private showRewards() {
+    const { rewards } = this.run
+    const inventory = el('inventory')
+    inventory.hidden = !rewards.length
+    inventory.querySelector('summary')!.textContent = rewards.length ? '✦ ' + rewards.map(r => r.name).join(' · ') : ''
+    inventory.querySelector('div')!.replaceChildren(...rewards.map(r => {
+      const row = document.createElement('div')
+      row.textContent = r.name + ' · ' + r.description
+      return row
+    }))
+  }
 
   private offerRewards() {
     const g = this.run
@@ -145,14 +206,7 @@ class Battle extends Phaser.Scene {
       card.onclick = () => {
         if (!g.chooseReward(reward.id)) return
         this.loot.close()
-        const inventory = el('inventory')
-        inventory.hidden = false
-        inventory.querySelector('summary')!.textContent = '✦ ' + g.rewards.map(r => r.name).join(' · ')
-        inventory.querySelector('div')!.replaceChildren(...g.rewards.map(r => {
-          const row = document.createElement('div')
-          row.textContent = r.name + ' · ' + r.description
-          return row
-        }))
+        this.showRewards()
         this.select(this.selected, this.inspecting)
         this.pointer = undefined
       }
@@ -234,13 +288,17 @@ class Battle extends Phaser.Scene {
     this.loot.oncancel = event => event.preventDefault()
     const cover = el('cover') as HTMLCanvasElement
     cover.getContext('2d')!.drawImage(this.terrain, 0, 0)
+    const enter = () => {
+      show('battle')
+      this.scale.refresh()
+      el(this.paused ? 'again' : 'start').focus({ preventScroll: true })
+    }
     const open = setupPicker(
       el('picker'),
       (ids) => {
-        this.resetRun(ids)
-        show('battle')
-        this.scale.refresh()
-        el('start').focus({ preventScroll: true })
+        this.resumedSquad = undefined
+        this.beginRun(new Game(ids, crypto.getRandomValues(new Uint32Array(1))[0], maps[this.mapIndex]))
+        enter()
       },
       () => {
         show('home')
@@ -251,11 +309,17 @@ class Battle extends Phaser.Scene {
     this.setupTargeting()
     this.setupSelling()
     const choose = () => {
+      this.store.clear()
       show('picker')
-      open()
+      open(this.resumedSquad)
     }
     button('choose').onclick = choose
-    choose()
+    show('picker')
+    open()
+    this.offerResume(enter)
+    const flush = () => this.saveRun()
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', () => document.hidden && flush())
     window.addEventListener('keydown', (e) => {
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
@@ -331,16 +395,16 @@ class Battle extends Phaser.Scene {
     }
   }
 
-  private resetRun(ids: string[]) {
-    const map = maps[this.mapIndex]
-    this.terrain = this.terrains[this.mapIndex]
-    this.run = new Game(ids, crypto.getRandomValues(new Uint32Array(1))[0], map)
+  private beginRun(run: Game) {
+    const { map } = run
+    this.terrain = this.terrains[maps.indexOf(map)]
+    this.run = run
+    this.saveIn = 0
+    el('saveNote').hidden = true
     el('location').textContent = '✦ ' + map.name
     el('board').setAttribute('aria-label', map.name + ' battlefield')
-    el('inventory').hidden = true
     el('inventory').removeAttribute('open')
-    el('inventory').querySelector('div')!.replaceChildren()
-    el('inventory').querySelector('summary')!.textContent = ''
+    this.showRewards()
     el('lineup').replaceChildren(
       ...this.run.squad.map((unit, i) => {
         const item = document.createElement('button')
@@ -375,6 +439,10 @@ class Battle extends Phaser.Scene {
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
+    if ((this.saveIn -= delta) <= 0) {
+      this.saveIn = 500
+      this.saveRun()
+    }
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)
     drawEffects(c, g)

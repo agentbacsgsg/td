@@ -53,7 +53,7 @@ const pool: readonly (Reward & { bonus: RewardBonus })[] = [
 
 export function createRewardDraw(seed = 2027) {
   let state = seed >>> 0
-  return (chosen: readonly Reward[]): Reward[] => {
+  const draw = (chosen: readonly Reward[]): Reward[] => {
     const available = pool.filter((reward) => !chosen.some((picked) => picked.id === reward.id))
     const offers: Reward[] = []
     while (offers.length < 3 && available.length > 0) {
@@ -64,6 +64,13 @@ export function createRewardDraw(seed = 2027) {
     }
     return offers
   }
+  // Passing the current seed to createRewardDraw continues the same sequence.
+  return Object.assign(draw, { seed: () => state })
+}
+
+export function rewardById(id: string): Reward {
+  const { name, description } = pool.find((reward) => reward.id === id)!
+  return { id, name, description }
 }
 
 export function rewardBonus(id: string): RewardBonus {

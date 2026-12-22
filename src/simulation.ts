@@ -1,6 +1,6 @@
 import { boss, enemyStats, healing, spawnKind, type EnemyKind } from './enemies'
 import { maps, type MapData, type Point } from './maps'
-import { createRewardDraw, initialModifiers, rewardBonus, type Reward } from './rewards'
+import { createRewardDraw, initialModifiers, rewardBonus, rewardById, type Reward } from './rewards'
 import { member, type Character } from './roster'
 import { orderTargets, type Targeting } from './targeting'
 import { charge, clusterCharge, gravityWell, tarSlick, upgradeFor, wildfireRadius } from './upgrades'
@@ -45,6 +45,30 @@ type Charge = Area & { kind: 'charge'; damage: number; damageType: Character['ty
 type VisualEffect = Area & { kind: 'blast' | 'pull' | 'strike' | 'whirlwind' }
 type Effect = Charge | VisualEffect | (Area & { kind: 'oil'; slow: number })
 
+type SavedTower = Omit<Tower, 'unit' | 'spent'> & { unitId: string }
+// Plain data only, so a run survives JSON. Shots are brief visuals and are left out.
+export type RunSnapshot = {
+  mapId: string
+  squad: string[]
+  gold: number
+  lives: number
+  wave: number
+  bossDefeated: boolean
+  phase: Game['phase']
+  countdown: number
+  offers: string[]
+  rewards: string[]
+  rewardSeed: number
+  towers: SavedTower[]
+  enemies: Enemy[]
+  effects: Effect[]
+  nextTowerId: number
+  pending: EnemyKind[]
+  spawnIn: number
+  spawnInterval: number
+  elapsed: number
+}
+
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -83,6 +107,51 @@ export class Game {
     for (let i = 1; i < path.length; i++) {
       this.pathDistances.push(this.pathDistances[i - 1] + distance(path[i - 1], path[i]))
     }
+  }
+  snapshot(): RunSnapshot {
+    const { gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed } = this
+    return {
+      gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed,
+      mapId: this.map.id,
+      squad: this.squad.map((unit) => unit.id),
+      offers: this.offers.map((reward) => reward.id),
+      rewards: this.rewards.map((reward) => reward.id),
+      rewardSeed: this.drawRewards.seed(),
+      towers: this.towers.map(({ unit, spent, ...tower }) => ({ ...tower, unitId: unit.id })),
+      enemies: this.enemies.map((enemy) => ({ ...enemy })),
+      effects: this.effects.map((effect) => ({ ...effect })),
+      pending: [...this.pending],
+    }
+  }
+  static restore(saved: RunSnapshot): Game {
+    const map = maps.find((entry) => entry.id === saved.mapId)
+    if (!map) throw new Error('Unknown map')
+    const game = new Game(saved.squad, saved.rewardSeed, map)
+    const { gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed } = saved
+    Object.assign(game, {
+      gold, lives, wave, bossDefeated, phase, countdown, nextTowerId, spawnIn, spawnInterval, elapsed,
+    })
+    game.offers = saved.offers.map(rewardById)
+    game.rewards = saved.rewards.map(rewardById)
+    for (const id of saved.rewards) {
+      const { gold: _gold, lives: _lives, ...modifiers } = rewardBonus(id)
+      Object.assign(game.modifiers, modifiers)
+    }
+    game.towers = saved.towers.map(({ unitId, ...rest }) => {
+      const tower = { ...rest, unit: member(unitId), level: 1, spent: member(unitId).cost }
+      while (tower.level < rest.level) {
+        const upgrade = upgradeFor(tower)
+        if (!upgrade) throw new Error('Unknown upgrade level')
+        tower.unit = upgrade.unit
+        tower.spent += upgrade.cost
+        tower.level++
+      }
+      return tower
+    })
+    game.enemies = saved.enemies.map((enemy) => ({ ...enemy }))
+    game.effects = saved.effects.map((effect) => ({ ...effect }))
+    game.pending = [...saved.pending]
+    return game
   }
   get buff() {
     return buffs[this.phase === 'ready' || this.phase === 'reward' ? this.wave : this.wave - 1]

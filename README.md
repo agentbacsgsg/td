@@ -15,6 +15,7 @@ Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run
 5. Watch for runners, tanks, shielded enemies and healers. Each escape costs one life, or three for a boss. The bosses in waves 2 and 4 speed up at half health.
 6. Defeat a boss and finish its wave to choose one of three rewards. The countdown waits for your choice. Open the reward summary below the lineup to review your picks.
 7. Clear wave five with lives remaining to win. Restart or Play again returns to the picker with your previous squad and map selected. Gold, lives, defenders and bonuses reset.
+8. An unfinished run is saved on this device about twice a second. Reopen the page to resume it, paused, or discard it. Finishing or restarting removes the save.
 
 ![Defenders in combat](docs/preview.png)
 

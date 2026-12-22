@@ -20,6 +20,12 @@
         <div id="routes"></div>
         <button id="closeAtlas">Back</button>
       </dialog>
+      <dialog id="saved" aria-labelledby="savedTitle">
+        <h2 id="savedTitle"></h2>
+        <p id="savedInfo"></p>
+        <button id="resume">Resume run</button>
+        <button id="discard"></button>
+      </dialog>
       <div id="battle" hidden>
         <header>
           <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
@@ -68,6 +74,7 @@
           <summary></summary>
           <div></div>
         </details>
+        <div id="saveNote" role="status" hidden>Saving is unavailable in this browser. Closing the page will lose this run.</div>
         <footer>
           <span id="location"></span>
           <button id="pause">Pause</button><button id="speed" aria-label="Toggle speed">1×</button>
