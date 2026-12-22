@@ -1,10 +1,22 @@
 # TD
 
-A browser-based pixel-art tower defense game in planning. Choose a squad of six characters, spend gold to deploy them alongside an enemy path, and combine their abilities to survive each wave.
+**Briarwatch** is a single-player pixel-art tower defense prototype. Deploy Rowan on the grass, defend Mosswood Pass against five waves of slimes, and spend gold from kills on more archers. The six-character squad system is planned for a later milestone.
 
-## Project status
+![Briarwatch gameplay](docs/preview.png)
 
-This repository contains the design and contributor guides. There is no playable build yet. The first milestone is a single map with one defender, one enemy type, and a complete run that can be won, lost, and restarted.
+## Play locally
+
+Use Node.js 22.12 or newer in the 22.x line and npm. From the repository root, run `npm ci`, then `npm run dev`. Open the local URL printed by Vite.
+
+Place two archers near bends in the road, then choose **Start wave**. Hover to preview range. Click or tap to deploy before or during a wave. Each escaped slime costs one life. Clear the last wave with at least one life to win. Use the controls below the map to pause during combat, toggle double speed or restart.
+
+## Local checks
+
+- `npm test` runs the Vitest simulation suite.
+- `npm run build` checks TypeScript and bundles the game into `dist/`.
+- `npm run preview` serves the production build locally.
+
+Keep GitHub Actions disabled. Include local results and browser checks in each pull request.
 
 ## Project guides
 

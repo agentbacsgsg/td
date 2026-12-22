@@ -18,4 +18,4 @@ Follow the [game design](GAME_DESIGN.md) for six-character squads, upgrades, syn
 
 ## Collaboration
 
-Check issues and open pull requests before editing. While #1 is open, reserve runtime, tests, toolchain and prototype screenshots for `feature/first-playable`. A separate contributor can draft squad selection flows in `docs/SQUAD.md` on a separate branch. Coordinate with the owner before concurrent work. Distinguish proposals from approved decisions. Follow [repository guidelines](../AGENTS.md) and [architecture](ARCHITECTURE.md).
+Check issues and open pull requests before editing. While #1 is open, reserve runtime, tests, toolchain and prototype screenshots for `feature/first-playable`. A separate contributor can draft squad selection flows in `docs/SQUAD.md` on a separate branch. Coordinate via issue comments and PRs. External workers do not consume local slots. Distinguish proposals from approved decisions. Follow [repository guidelines](../AGENTS.md) and [architecture](ARCHITECTURE.md).
