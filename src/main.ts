@@ -4,6 +4,7 @@ import { drawFoe, previewWave } from './foes'
 import Phaser from 'phaser'
 import { upgradeFor } from './upgrades'
 import { Game, WAVES, type Tower } from './simulation'
+import { targetingModes, type Targeting } from './targeting'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
@@ -76,6 +77,13 @@ function drawEffects(c: CanvasRenderingContext2D, game: Game) {
     }
     c.restore()
   }
+}
+const targetLabels: Record<Targeting, string> = {
+  default: 'earliest arrival',
+  first: 'closest to the castle',
+  last: 'furthest from the castle',
+  strongest: 'most health and shield',
+  weakest: 'least health and shield',
 }
 function show(id: string) {
   for (const screen of ['home', 'picker', 'battle']) el(screen).hidden = screen !== id
@@ -152,11 +160,28 @@ class Battle extends Phaser.Scene {
     this.loot.showModal()
   }
 
+  private setupTargeting() {
+    el('targeting').replaceChildren(...targetingModes.map(mode => {
+      const option = document.createElement('button')
+      option.dataset.mode = mode
+      option.textContent = mode[0].toUpperCase() + mode.slice(1)
+      option.onclick = () => {
+        const tower = this.inspecting
+        if (!this.paused && tower && this.run.setTargeting(tower, tower.targeting === mode ? 'default' : mode)) this.select(tower.unit, tower)
+      }
+      return option
+    }))
+  }
+
   private select(unit: Character, tower?: Tower) {
     this.inspecting = tower
+    for (const option of el('targeting').querySelectorAll('button')) {
+      option.setAttribute('aria-pressed', String(option.dataset.mode === tower?.targeting))
+    }
     el('training').hidden = !tower
     el('cost').parentElement!.hidden = !!tower
     if (tower) {
+      el('priority').textContent = 'Targets · ' + targetLabels[tower.targeting]
       const next = upgradeFor(tower)
       el('upgradeInfo').textContent = !next ? 'Maximum level reached'
         : tower.level === 1 ? 'Next · ' + stats(this.run.effectiveStats(next.unit)) : next.unit.ability
@@ -194,6 +219,7 @@ class Battle extends Phaser.Scene {
       },
     )
     this.setupMaps()
+    this.setupTargeting()
     const choose = () => {
       show('picker')
       open()
@@ -202,6 +228,12 @@ class Battle extends Phaser.Scene {
     choose()
     window.addEventListener('keydown', (e) => {
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
+        const { towers } = this.run
+        const next = towers[(towers.indexOf(this.inspecting!) + 1) % towers.length]
+        if (next) this.select(next.unit, next)
+        return
+      }
       const unit = this.run.squad[Number(e.key) - 1]
       if (unit) this.select(unit)
     })
@@ -424,7 +456,9 @@ class Battle extends Phaser.Scene {
     const ready = g.phase === 'ready' || g.phase === 'reward'
     if (this.inspecting) {
       const next = upgradeFor(this.inspecting)
-      button('upgrade').disabled = this.paused || this.finished || this.loot.open || !next || g.gold < next.cost
+      const locked = this.paused || this.finished || this.loot.open
+      button('upgrade').disabled = locked || !next || g.gold < next.cost
+      for (const option of el('targeting').querySelectorAll('button')) option.disabled = locked
     }
     el('hint').hidden = !!this.inspecting
     const wave = ready ? g.wave + 1 : g.wave

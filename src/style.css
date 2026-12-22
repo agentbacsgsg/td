@@ -439,6 +439,7 @@ h2 {
   padding-top: 8px;
   border-top: 2px solid #48516b;
 }
+#priority,
 #upgradeInfo {
   color: #ffe294;
   font: 14px/1.35 system-ui;
@@ -448,13 +449,24 @@ h2 {
   padding: 4px;
   font-size: 22px;
 }
+#targeting {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#targeting [aria-pressed='true'] {
+  background: #493e45;
+  border-color: #ffdf88;
+}
 #upgrade {
   background: #216754;
   border-color: #61b997;
 }
 @media (max-width: 840px) {
   #training { grid-template-columns: 1fr 1fr; }
-  #upgradeInfo { grid-column: 1/-1; }
+  #priority, #upgradeInfo { grid-column: 1/-1; }
+  #targeting { grid-template-columns: repeat(4, 1fr); }
 }
 #foes, #foes span {
   display: flex;

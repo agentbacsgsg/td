@@ -28,6 +28,10 @@ Deployed copies upgrade independently, up to level three. Show the price and eff
 
 The last spawn of waves two and four is a boss. A boss speeds up at half health, pays 12 extra gold when killed and costs three lives on escape. If the boss dies and the player survives the wave, suspend the countdown until the player picks one of three distinct rewards. Previously chosen rewards cannot recur. A seeded draw makes choices reproducible in tests. A fresh run clears every upgrade and reward.
 
+## Targeting
+
+The player can set each deployed copy to attack the first, last, strongest or weakest enemy in range. Until then it attacks the earliest spawn. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. See [targeting](../src/targeting.ts).
+
 ## Later scope
 
 Follow the [game design](GAME_DESIGN.md) for squad synergies once the owner confirms the roster. Roster, balance, reward pools and unlock rules remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.

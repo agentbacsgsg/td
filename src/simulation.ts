@@ -2,6 +2,7 @@ import { boss, enemyStats, healing, spawnKind, type EnemyKind } from './enemies'
 import { maps, type MapData, type Point } from './maps'
 import { createRewardDraw, initialModifiers, rewardBonus, type Reward } from './rewards'
 import { member, type Character } from './roster'
+import { orderTargets, type Targeting } from './targeting'
 import { charge, clusterCharge, gravityWell, tarSlick, upgradeFor, wildfireRadius } from './upgrades'
 export type { Point } from './maps'
 export const path = maps[0].path
@@ -28,6 +29,7 @@ export type Enemy = Point & {
 export type Tower = Point & {
   unit: Character
   level: number
+  targeting: Targeting
   cooldown: number
   reload: number
   volleys: number
@@ -129,7 +131,7 @@ export class Game {
   place(x: number, y: number, unit = this.squad[0]) {
     if (!this.canPlace(x, y, unit)) return false
     this.gold -= unit.cost
-    this.towers.push({ x, y, unit, level: 1, cooldown: 0, reload: 0, volleys: 0 })
+    this.towers.push({ x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
     return true
   }
   upgrade(tower: Tower) {
@@ -139,6 +141,11 @@ export class Game {
     this.gold -= upgrade.cost
     tower.unit = upgrade.unit
     tower.level++
+    return true
+  }
+  setTargeting(tower: Tower, mode: Targeting) {
+    if ((this.phase !== 'ready' && this.phase !== 'active') || !this.towers.includes(tower)) return false
+    tower.targeting = mode
     return true
   }
   startWave() {
@@ -379,7 +386,9 @@ export class Game {
       tower.reload = remaining(tower.reload)
       if (tower.cooldown > 0 || tower.reload > 0) continue
       const nearby = this.enemiesNear(tower, this.attackRange(tower.unit))
-      if (nearby.length) this.attack(tower, nearby)
+      if (nearby.length) {
+        this.attack(tower, orderTargets(nearby, tower.targeting, (enemy) => this.progress(enemy)))
+      }
     }
     for (const enemy of this.enemies) this.healAllies(enemy)
     for (const enemy of this.enemies) {
