@@ -431,3 +431,93 @@ h2 {
     width: 16px;
   }
 }
+
+#training {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px solid #48516b;
+}
+#upgradeInfo {
+  color: #ffe294;
+  font: 14px/1.35 system-ui;
+}
+#training button {
+  min-height: 44px;
+  padding: 4px;
+  font-size: 22px;
+}
+#upgrade {
+  background: #216754;
+  border-color: #61b997;
+}
+@media (max-width: 840px) {
+  #training { grid-template-columns: 1fr 1fr; }
+  #upgradeInfo { grid-column: 1/-1; }
+}
+#foes, #foes span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+#foes {
+  flex-wrap: wrap;
+  margin: -4px 0 12px;
+  gap: 4px 14px;
+  font-size: 20px;
+  color: #d5e0f4;
+}
+#foes canvas { height: 20px; }
+#boss { color: #ffce75; }
+#boss b { font-weight: 400; color: #ff9989; }
+
+#loot {
+  width: min(760px, 94vw);
+  max-height: 94dvh;
+  border: 3px solid #b4945c;
+  border-radius: 10px;
+  background: #1b2036;
+  color: #fff1cc;
+  text-align: center;
+  padding: clamp(12px, 3vw, 28px);
+  box-shadow: 0 7px #0b0e19, inset 0 0 0 4px #34314a;
+}
+#loot::backdrop { background: #080c1ace; }
+#loot h2 { font-size: clamp(34px, 6vw, 54px); }
+#vanquished { color: #96e7c5; font-size: 24px; }
+#offers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+#offers button {
+  background: linear-gradient(#353951, #29263f);
+  border-color: #746587;
+  padding: 22px 14px;
+  font: 15px/1.4 system-ui;
+}
+#offers button:hover, #offers button:focus-visible {
+  border-color: #ffe395;
+  outline: 2px solid #ffe395;
+}
+#offers span {
+  display: block;
+  font: 29px/1 'Jersey 10', monospace;
+  color: #ffda85;
+  margin-bottom: 8px;
+}
+#offers span::before { content: '✦ '; }
+.lootNote, #inventory div {
+  color: #ccd5eb;
+  font: 14px/1.5 system-ui;
+  margin-top: 10px;
+}
+#inventory { margin-top: 16px; color: #ffda85; font-size: 23px; }
+#inventory summary { cursor: pointer; padding: 10px 0; }
+@media (max-width: 640px) {
+  #offers { grid-template-columns: 1fr; gap: 8px; }
+  #offers button { padding: 12px; }
+  #offers span { margin-bottom: 4px; }
+}

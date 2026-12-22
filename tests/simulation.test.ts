@@ -11,8 +11,10 @@ function finishWave(game: Game) {
 
 function enterWave(game: Game, wave: number) {
   game.lives = 100
-  while (game.wave < wave) {
+  for (let next = game.wave + 1; next <= wave; next++) {
+    if (game.phase === 'reward') expect(game.chooseReward(game.offers[0].id)).toBe(true)
     game.startWave()
+    expect(game.wave).toBe(next)
     if (game.wave < wave) finishWave(game)
   }
 }
@@ -52,16 +54,50 @@ test('manual starts and escaped enemies cost one life each', () => {
   g.startWave()
   expect(g.wave).toBe(2)
 })
-test('the break takes five real seconds and remaining time runs at combat speed', () => {
+test('the break ticks tower timers at countdown speed and remaining time runs at combat speed', () => {
   const g = new Game()
   g.startWave()
   finishWave(g)
+  expect(g.place(48, 80)).toBe(true)
+  const tower = g.towers[0]
+  tower.cooldown = 8
+  tower.reload = 4
   g.update(4, 3)
   expect(g.phase).toBe('ready')
   expect(g.countdown).toBeCloseTo(1)
+  expect(tower.cooldown).toBeCloseTo(4)
+  expect(tower.reload).toBe(0)
+  expect(g.shots).toHaveLength(0)
   g.update(1.25, 3)
   expect([g.wave, g.phase, g.countdown]).toEqual([2, 'active', 0])
   expect(g.enemies[0].x).toBeCloseTo(0.75 * 70)
+  expect(tower.cooldown).toBeCloseTo(2.25)
+})
+
+test('pause freezes intermission timers and starting early retains their remaining time', () => {
+  const g = new Game(['F'])
+  g.startWave()
+  finishWave(g)
+  expect(g.place(48, 80)).toBe(true)
+  const tower = g.towers[0]
+  tower.cooldown = 0.35
+  tower.reload = 2
+  g.update(0.25, 3)
+  expect(g.countdown).toBeCloseTo(4.75)
+  expect(tower.cooldown).toBeCloseTo(0.1)
+  expect(tower.reload).toBeCloseTo(1.75)
+  g.update(1, 0)
+  expect(g.countdown).toBeCloseTo(4.75)
+  expect(tower.cooldown).toBeCloseTo(0.1)
+  expect(tower.reload).toBeCloseTo(1.75)
+  g.startWave()
+  expect(g.phase).toBe('active')
+  expect(tower.cooldown).toBeCloseTo(0.1)
+  expect(tower.reload).toBeCloseTo(1.75)
+  g.update(tick)
+  expect(tower.cooldown).toBeCloseTo(0.1 - tick)
+  expect(tower.reload).toBeCloseTo(1.75 - tick)
+  expect(g.shots).toHaveLength(0)
 })
 test('reinvesting kill rewards can win and a fresh run resets state', () => {
   const g = new Game(['A', 'B', 'C', 'D', 'E', 'G'])
@@ -76,6 +112,7 @@ test('reinvesting kill rewards can win and a fresh run resets state', () => {
   ] as const
   let next = 0
   for (let wave = 1; wave <= WAVES; wave++) {
+    if (g.phase === 'reward') expect(g.chooseReward(g.offers[0].id)).toBe(true)
     while (next < sites.length) {
       const [id, x, y] = sites[next]
       if (g.gold < member(id).cost) break
@@ -88,6 +125,33 @@ test('reinvesting kill rewards can win and a fresh run resets state', () => {
   expect(g.phase).toBe('won')
   expect(g.lives).toBeGreaterThan(0)
   expect(new Game().towers).toHaveLength(0)
+})
+
+test('the issue #7 magic opening can win by reinvesting in magic defenders', () => {
+  const g = new Game(['A', 'C', 'D', 'E', 'F', 'G'])
+  const plan = [
+    ['C', 288, 256],
+    ['E', 352, 256],
+    ['D', 512, 192],
+    ['E', 560, 192],
+    ['D', 128, 224],
+    ['C', 704, 224],
+    ['E', 384, 192],
+  ] as const
+  let next = 0
+  for (let frame = 0; frame < 180 * 60; frame++) {
+    if (g.phase === 'won' || g.phase === 'lost') break
+    if (g.phase === 'reward') expect(g.chooseReward(g.offers[0].id)).toBe(true)
+    while (next < plan.length) {
+      const [id, x, y] = plan[next]
+      if (g.gold < member(id).cost) break
+      expect(g.place(x, y, member(id))).toBe(true)
+      next++
+    }
+    if (!g.wave) g.startWave()
+    g.update(tick)
+  }
+  expect(g.phase).toBe('won')
 })
 
 test('frame size does not change combat and placement stays open mid-wave', () => {
@@ -114,9 +178,9 @@ test('only squad members deploy, including repeated copies', () => {
 
 test.each([
   [1, 'Armor', 'A', 8 - 5 * 0.6],
-  [1, 'Armor', 'E', 8 - 4],
+  [1, 'Armor', 'E', 8 - 5],
   [2, 'Magic resist', 'A', 12 - 5],
-  [2, 'Magic resist', 'E', 12 - 4 * 0.6],
+  [2, 'Magic resist', 'E', 12 - 5 * 0.6],
 ] as const)('wave %i %s adjusts damage from %s', (wave, buff, id, hp) => {
   const g = new Game([id])
   enterWave(g, wave)
@@ -188,19 +252,26 @@ test('oil damages on impact and slows enemies entering the slick until it expire
   expect(g.enemies.every((enemy) => enemy.slow === 0 && enemy.duration === 0)).toBe(true)
 })
 
-test('Singularity draws enemies around bends along the path by up to 70 pixels', () => {
+test('Singularity pulls enemies backward around bends and stops at the rearmost enemy hit', () => {
   const g = new Game(['D'])
   g.startWave()
   g.update(3.8)
-  const second = g.enemies[1]
-  const before = second.x
-  expect(second.y).toBe(144)
+  const [front, middle, rear, outside] = g.enemies
+  const frontProgress = 208 + front.y - 144
+  middle.x = 200
+  rear.x = 166
+  const outsideProgress = outside.x
+  for (const enemy of g.enemies) enemy.hp = enemy.maxHp = 100
   expect(g.place(272, 180)).toBe(true)
   g.update(tick)
   expect(g.effects[0]).toMatchObject({ kind: 'pull', x: 208, radius: 110 })
-  expect(second.x).toBe(208)
-  expect(second.y).toBeCloseTo(144 + before + 70 + 65 * tick - 208)
-  expect(g.enemies.map((enemy) => enemy.hp)).toEqual([4, 4, 8, 8])
+  expect(front.y).toBe(144)
+  expect(front.x).toBeCloseTo(frontProgress - 70 + 65 * tick)
+  expect(middle.x).toBeCloseTo(166 + 65 * tick)
+  expect(rear.x).toBeCloseTo(166 + 65 * tick)
+  expect(outside.x).toBeCloseTo(outsideProgress + 65 * tick)
+  const hitHp = 100 - member('D').damage
+  expect(g.enemies.map((enemy) => enemy.hp)).toEqual([hitHp, hitHp, hitHp, 100])
 })
 
 test('Ignite deals magic damage over time and a repeated hit refreshes one burn', () => {
@@ -212,12 +283,22 @@ test('Ignite deals magic damage over time and a repeated hit refreshes one burn'
   expect(first.burn).toBe(3)
   g.update(1)
   expect(first.burn).toBe(3)
-  expect(first.hp).toBeCloseTo(12 - (4 + 2 + 4) * 0.6)
+  expect(first.hp).toBeCloseTo(12 - (5 + 2 + 5) * 0.6)
   g.towers[0].cooldown = 4
   g.update(3)
   expect(first.burn).toBe(0)
-  expect(first.hp).toBeCloseTo(12 - (4 + 2 + 4 + 6) * 0.6)
+  expect(first.hp).toBeCloseTo(12 - (5 + 2 + 5 + 6) * 0.6)
   expect(g.enemies.slice(1).every((enemy) => enemy.burn === 0)).toBe(true)
+})
+
+test('Derek hits one target for 8 total physical damage with both swords', () => {
+  const g = new Game(['G'])
+  enterWave(g, 2)
+  g.update(1.1)
+  expect(g.place(48, 96)).toBe(true)
+  g.update(tick)
+  expect(g.shots).toMatchObject([{ source: 'G' }])
+  expect(g.enemies.map((enemy) => enemy.hp)).toEqual([4, 12])
 })
 
 test('dual rifles limit volleys to three targets and reload for two seconds', () => {

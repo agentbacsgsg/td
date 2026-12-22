@@ -1,4 +1,4 @@
-import { path } from './simulation'
+import { maps } from './maps'
 
 const colors: Record<string, string> = {
   k: '#242039',
@@ -104,7 +104,35 @@ export function drawIcons() {
   }
 }
 
-export function landscape() {
+const spire = [
+  '....yy.....',
+  '...ywwy....',
+  '...ywyyo...',
+  '..ywyooo...',
+  '..oyyobbo..',
+  '..oyyobbo..',
+  '.oyyooobb..',
+  '.oyooooobo.',
+  '.obbbbbbbo.',
+  '.oyooyobbo.',
+  'oyyooyobbo.',
+  'oooobbbbbbo',
+  'bbbbbbbbbbk',
+  '.kkkkkkkkk.',
+]
+
+export function landscape(map = maps[0]) {
+  const { path } = map
+  const frost = map.id === 'frost'
+  const amber = map.id === 'amber'
+  const grass = frost ? ['#aedfe6', '#c4edf0', '#dbf6f1', '#94c8dc']
+    : amber ? ['#cc7750', '#dd865b', '#ea9965', '#bb654e']
+    : ['#80bb58', '#78b558', '#87c05a', '#8ec45e']
+  const road = frost ? ['#84bacf', '#f1ffff', '#516a99', '#748ebe', '#85a4d4']
+    : amber ? ['#9d4c45', '#6c3940', '#ac5541', '#f1b950', '#ffd477']
+    : ['#6aa150', '#b59650', '#cb894b', '#edb768', '#f3c579']
+  const foliage = frost ? tree.map(row => row.replaceAll('l', 'w').replaceAll('m', 'i')
+    .replaceAll('g', 'u').replaceAll('d', 'n')) : amber ? spire : tree
   const canvas = document.createElement('canvas')
   canvas.width = 400
   canvas.height = 240
@@ -115,30 +143,24 @@ export function landscape() {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
   }
-  rect(0, 0, 400, 240, '#80bb58')
+  rect(0, 0, 400, 240, grass[0])
   for (let i = 0; i < 2600; i++) {
     const x = rand(400),
       y = rand(240)
-    rect(x, y, rand(10) + 2, rand(5) + 1, ['#78b558', '#87c05a', '#8ec45e'][rand(3)])
+    rect(x, y, rand(10) + 2, rand(5) + 1, grass[1 + rand(3)])
     if (i % 4 === 0) {
-      rect(x, y, 3, 1, '#589a50')
-      rect(x + 1, y - 1, 1, 1, '#59984a')
-      rect(x + 2, y - 2, 1, 2, i % 16 ? '#bbe66f' : '#fff4aa')
+      rect(x, y, 3, 1, grass[3])
+      rect(x + 1, y - 1, 1, 1, grass[1])
+      rect(x + 2, y - 2, 1, 2, i % 16 ? grass[2] : '#fff4aa')
     }
   }
   // Layer squared soil edges, turf and a sunlit track.
   c.lineJoin = 'round'
   c.beginPath()
   path.forEach(({ x, y }) => c.lineTo(x / 2, y / 2))
-  for (const [width, color] of [
-    [31, '#6aa150'],
-    [28, '#b59650'],
-    [26, '#cb894b'],
-    [23, '#edb768'],
-    [19, '#f3c579'],
-  ] as const) {
+  for (const [index, width] of [31, 28, 26, 23, 19].entries()) {
     c.lineWidth = width
-    c.strokeStyle = color
+    c.strokeStyle = road[index]
     c.stroke()
   }
   for (let i = 0; i < 650; i++) {
@@ -149,14 +171,23 @@ export function landscape() {
     const offset = rand(23) - 11
     const x = Math.floor((a.x + (b.x - a.x) * t) / 2) + (a.x === b.x ? offset : 0)
     const y = Math.floor((a.y + (b.y - a.y) * t) / 2) + (a.y === b.y ? offset : 0)
-    rect(x, y, rand(4) + 1, rand(2) + 1, rand(2) ? '#e8ad61' : '#ffdb8b')
+    rect(x, y, rand(4) + 1, rand(2) + 1, rand(2) ? road[3] : frost ? '#adc7f1' : '#ffdc91')
   }
   for (const x of [14, 24, 34]) {
-    for (let j = -4; j <= 4; j++) rect(x - Math.abs(j), 72 + j, 3, 1, '#ba663a')
+    for (let j = -4; j <= 4; j++) rect(x - Math.abs(j), path[0].y / 2 + j, 3, 1, frost ? '#384c8e' : '#ba663a')
   }
   function pine(x: number, y: number, size: number) {
-    rect(x - 5 * size, y - 3 * size, 11 * size, 3 * size, '#508847')
-    sprite(c, tree, x - 5 * size, y - 14 * size, size)
+    // Keep the tops of tall scenery off the route on every map.
+    if (path.slice(1).some((end, i) => {
+      const start = path[i]
+      const padding = 16 + size * 5
+      return x >= Math.min(start.x, end.x) / 2 - padding &&
+        x <= Math.max(start.x, end.x) / 2 + padding &&
+        y >= Math.min(start.y, end.y) / 2 - 16 &&
+        y <= Math.max(start.y, end.y) / 2 + 16 + 14 * size
+    })) return
+    rect(x - 5 * size, y - 3 * size, 11 * size, 3 * size, frost ? '#7ca8c1' : amber ? '#934742' : '#508847')
+    sprite(c, foliage, x - 5 * size, y - 14 * size, size)
   }
   for (let x = -6; x < 410; x += 12 + rand(12)) {
     pine(x, 14 + rand(16), 2 + rand(2))
@@ -184,7 +215,7 @@ export function landscape() {
   ]) {
     pine(x, y, 2 + rand(2))
   }
-  sprite(c, keep, 352, 120, 3)
+  sprite(c, keep, 352, path[path.length - 1].y / 2 - 32, 3)
   return canvas
 }
 
@@ -305,16 +336,16 @@ const defenders: Record<string, string[]> = {
     '....ksssskk',
     '...kwssssshk',
     '..kwsshsshshk',
-    '..khhkkkkhhkk...w',
-    '..khkoywwwokhk.ws',
-    '..khkoykykykhk.ws',
-    '..khkbwywyokhk.ws',
-    'kshhhkkookkhhk.ws',
-    'khhsswwywwshkkyyy',
-    '..kkhhyskhkoyk.b',
-    '..kshhbbbhkkk..b',
-    '.khhhssysshk',
-    '.kkkbbkkbbkk',
+    '.wkhhkkkkhhkk...w',
+    'swkhkoywwwokhk.ws',
+    'swkhkoykykykhk.ws',
+    'swkhkbwywyokhk.ws',
+    'swkhhkkookkhhk.ws',
+    'yyykswwywwshkkyyy',
+    '.bokhhyskhkoykob',
+    '.b.khhbbbhkkk..b',
+    '..khhssysshk',
+    '..kkbbkkbbkk',
     '...kkkk.kkk',
   ],
   H: [

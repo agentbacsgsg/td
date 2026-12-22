@@ -1,94 +1,117 @@
+import { boss, enemyStats, healing, spawnKind, type EnemyKind } from './enemies'
+import { maps, type MapData, type Point } from './maps'
+import { createRewardDraw, initialModifiers, rewardBonus, type Reward } from './rewards'
 import { member, type Character } from './roster'
-export type Point = { x: number; y: number }
-export const path = [
-  [0, 144],
-  [208, 144],
-  [208, 336],
-  [432, 336],
-  [432, 112],
-  [640, 112],
-  [640, 304],
-  [784, 304],
-].map(([x, y]) => ({ x, y }))
+import { charge, clusterCharge, gravityWell, tarSlick, upgradeFor, wildfireRadius } from './upgrades'
+export type { Point } from './maps'
+export const path = maps[0].path
 const archer = member('A')
 export const { cost: COST, range: RANGE } = archer
 const buffs = ['Armor', 'Magic resist', 'Speed', 'Health', 'Horde'] as const
 export const WAVES = buffs.length
 const step = 1 / 60
 const timerEpsilon = 1e-9
-const chargeDelay = 2
-const blastRadius = 90
-type Enemy = Point & {
+const intermissionTime = 5
+export type Enemy = Point & {
+  kind: EnemyKind
   hp: number
   maxHp: number
+  shield: number
   next: number
   slow: number
   duration: number
   burn: number
+  healIn: number
+  healFlash: number
+  enraged?: boolean
 }
-type Tower = Point & { unit: Character; cooldown: number; reload: number; volleys: number }
-type Effect = Point & {
-  kind: 'charge' | 'blast' | 'oil' | 'pull' | 'strike'
+export type Tower = Point & {
+  unit: Character
+  level: number
+  cooldown: number
+  reload: number
+  volleys: number
+}
+type Area = Point & {
   radius: number
   life: number
 }
+type Charge = Area & { kind: 'charge'; damage: number; damageType: Character['type']; cluster?: boolean }
+type VisualEffect = Area & { kind: 'blast' | 'pull' | 'strike' | 'whirlwind' }
+type Effect = Charge | VisualEffect | (Area & { kind: 'oil'; slow: number })
 
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
-const pathDistances = [0]
-for (let i = 1; i < path.length; i++) {
-  pathDistances.push(pathDistances[i - 1] + distance(path[i - 1], path[i]))
-}
-
-function progress(enemy: Enemy) {
-  return pathDistances[enemy.next - 1] + distance(path[enemy.next - 1], enemy)
-}
-
-function positionAt(progress: number) {
-  const next = pathDistances.findIndex((end) => end > progress)
-  if (next === -1) return { ...path[path.length - 1], next: path.length }
-  const start = path[next - 1]
-  const end = path[next]
-  const fraction = (progress - pathDistances[next - 1]) / (pathDistances[next] - pathDistances[next - 1])
-  return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction, next }
-}
-
-function remaining(time: number) {
-  return time > step + timerEpsilon ? time - step : 0
-}
-
-function nearPath(p: Point) {
-  return path.slice(1).some((end, i) => {
-    const start = path[i]
-    const clamp = (v: number, a: number, b: number) =>
-      Math.max(Math.min(a, b), Math.min(Math.max(a, b), v))
-    return distance(p, { x: clamp(p.x, start.x, end.x), y: clamp(p.y, start.y, end.y) }) < 38
-  })
+function remaining(time: number, seconds = step) {
+  return time > seconds + timerEpsilon ? time - seconds : 0
 }
 
 export class Game {
   gold = 90
   lives = 15
   wave = 0
-  phase: 'ready' | 'active' | 'won' | 'lost' = 'ready'
+  bossDefeated = false
+  phase: 'ready' | 'active' | 'reward' | 'won' | 'lost' = 'ready'
   countdown = 0
+  offers: Reward[] = []
+  rewards: Reward[] = []
   towers: Tower[] = []
   enemies: Enemy[] = []
-  shots: (Point & { tx: number; ty: number; life: number; color: string })[] = []
+  shots: (Point & { tx: number; ty: number; life: number; color: string; source: string })[] = []
   effects: Effect[] = []
-  private pending = 0
+  private pending: EnemyKind[] = []
   private spawnIn = 0
   private spawnInterval = 0
   private elapsed = 0
+  private modifiers = { ...initialModifiers }
+  private readonly drawRewards: ReturnType<typeof createRewardDraw>
+  private readonly pathDistances = [0]
 
   readonly squad: readonly Character[]
-  constructor(ids: string[] = ['A']) {
+  constructor(ids: string[] = ['A'], seed?: number, readonly map: MapData = maps[0]) {
     this.squad = ids.map(member).filter((c) => !c.locked)
+    this.drawRewards = createRewardDraw(seed)
+    const { path } = map
+    for (let i = 1; i < path.length; i++) {
+      this.pathDistances.push(this.pathDistances[i - 1] + distance(path[i - 1], path[i]))
+    }
   }
   get buff() {
-    return buffs[this.phase === 'ready' ? this.wave : this.wave - 1]
+    return buffs[this.phase === 'ready' || this.phase === 'reward' ? this.wave : this.wave - 1]
+  }
+  chooseReward(id: string) {
+    if (this.phase !== 'reward') return false
+    const reward = this.offers.find((offer) => offer.id === id)
+    if (!reward) return false
+    const { gold = 0, lives = 0, ...modifiers } = rewardBonus(id)
+    if (modifiers.cooldownMultiplier !== undefined) {
+      const ratio = modifiers.cooldownMultiplier / this.modifiers.cooldownMultiplier
+      for (const tower of this.towers) tower.cooldown *= ratio
+    }
+    Object.assign(this.modifiers, modifiers)
+    this.gold += gold
+    this.lives += lives
+    this.rewards.push(reward)
+    this.offers = []
+    this.beginIntermission()
+    return true
+  }
+  effectiveStats(unit: Character): Character {
+    return {
+      ...unit,
+      damage: Number((unit.damage * this.modifiers.damageMultiplier).toFixed(2)),
+      range: this.attackRange(unit),
+      interval: Number((unit.interval * this.modifiers.cooldownMultiplier).toFixed(3)),
+    }
+  }
+  private attackRange(unit: Character) {
+    return unit.range + this.modifiers.rangeBonus
+  }
+  private beginIntermission() {
+    this.phase = 'ready'
+    this.countdown = intermissionTime
   }
   canPlace(x: number, y: number, unit = this.squad[0]) {
     return (
@@ -99,24 +122,35 @@ export class Game {
       x <= 784 &&
       y >= 16 &&
       y <= 464 &&
-      !nearPath({ x, y }) &&
+      !this.nearPath({ x, y }) &&
       this.towers.every((t) => distance(t, { x, y }) >= 32)
     )
   }
   place(x: number, y: number, unit = this.squad[0]) {
     if (!this.canPlace(x, y, unit)) return false
     this.gold -= unit.cost
-    this.towers.push({ x, y, unit, cooldown: 0, reload: 0, volleys: 0 })
+    this.towers.push({ x, y, unit, level: 1, cooldown: 0, reload: 0, volleys: 0 })
+    return true
+  }
+  upgrade(tower: Tower) {
+    if ((this.phase !== 'ready' && this.phase !== 'active') || !this.towers.includes(tower)) return false
+    const upgrade = upgradeFor(tower)
+    if (!upgrade || this.gold < upgrade.cost) return false
+    this.gold -= upgrade.cost
+    tower.unit = upgrade.unit
+    tower.level++
     return true
   }
   startWave() {
     if (this.phase !== 'ready') return
     this.wave++
+    this.bossDefeated = false
     this.phase = 'active'
     this.countdown = 0
     const count = 6 + 2 * this.wave
-    this.pending = this.buff === 'Horde' ? count * 2 : count
-    this.spawnInterval = (1.15 - this.wave * 0.05) * (count - 1) / (this.pending - 1)
+    const total = this.buff === 'Horde' ? count * 2 : count
+    this.pending = Array.from({ length: total }, (_, i) => spawnKind(this.wave, i, total))
+    this.spawnInterval = (1.15 - this.wave * 0.05) * (count - 1) / (total - 1)
     this.spawnIn = step
     this.elapsed = 0
   }
@@ -124,11 +158,14 @@ export class Game {
     if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(speed) || speed <= 0) return
     while (seconds > 0) {
       if (this.phase === 'ready' && this.countdown > 0) {
-        if (seconds + timerEpsilon < this.countdown) {
-          this.countdown -= seconds
-          return
+        const breakTime = Math.min(seconds, this.countdown)
+        for (const tower of this.towers) {
+          tower.cooldown = remaining(tower.cooldown, breakTime)
+          tower.reload = remaining(tower.reload, breakTime)
         }
-        seconds = Math.max(0, seconds - this.countdown)
+        this.countdown -= breakTime
+        if (this.countdown > timerEpsilon) return
+        seconds -= breakTime
         this.startWave()
       }
       if (this.phase !== 'active') return
@@ -141,63 +178,126 @@ export class Game {
       seconds = this.elapsed / speed / 60
     }
   }
-  private enemySpeed(enemy: Enemy) {
-    return (60 + this.wave * 5) * (this.buff === 'Speed' ? 1.35 : 1) * (1 - enemy.slow)
+  private nearPath(p: Point) {
+    const { path } = this.map
+    return path.slice(1).some((end, i) => {
+      const start = path[i]
+      const clamp = (v: number, a: number, b: number) =>
+        Math.max(Math.min(a, b), Math.min(Math.max(a, b), v))
+      return distance(p, { x: clamp(p.x, start.x, end.x), y: clamp(p.y, start.y, end.y) }) < 38
+    })
   }
-  private damage(enemy: Enemy, amount: number, type: Character['type']) {
-    const resisted = (type === 'Physical' && this.buff === 'Armor') ||
+  private progress(enemy: Enemy) {
+    const previous = enemy.next - 1
+    return this.pathDistances[previous] + distance(this.map.path[previous], enemy)
+  }
+  private positionAt(progress: number) {
+    const { path } = this.map
+    const next = this.pathDistances.findIndex((end) => end > progress)
+    if (next === -1) return { ...path[path.length - 1], next: path.length }
+    const start = path[next - 1]
+    const end = path[next]
+    const fraction = (progress - this.pathDistances[next - 1]) /
+      (this.pathDistances[next] - this.pathDistances[next - 1])
+    return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction, next }
+  }
+  private enemySpeed(enemy: Enemy) {
+    return (60 + this.wave * 5) * enemyStats[enemy.kind].speedMultiplier *
+      (this.buff === 'Speed' ? 1.35 : 1) * (enemy.enraged ? boss.speedBoost : 1) * (1 - enemy.slow)
+  }
+  private damage(enemy: Enemy, amount: number, type: Character['type'], piercesArmor = false) {
+    const resisted = (type === 'Physical' && this.buff === 'Armor' && !piercesArmor) ||
       (type === 'Magic' && this.buff === 'Magic resist')
-    enemy.hp -= amount * (resisted ? 0.6 : 1)
+    const adjusted = amount * this.modifiers.damageMultiplier * (resisted ? 0.6 : 1)
+    const absorbed = Math.min(enemy.shield, adjusted)
+    enemy.shield -= absorbed
+    enemy.hp -= adjusted - absorbed
     if (enemy.hp <= timerEpsilon) {
       enemy.hp = 0
-      this.gold += this.towers.some((tower) => tower.unit.id === 'H') ? 5 : 4
+      const killGold = this.towers.some((tower) => tower.unit.id === 'H') ? 5 : 4
+      this.gold += killGold + this.modifiers.killGoldBonus
+      if (enemy.kind === 'boss') {
+        this.gold += boss.bonusGold
+        this.bossDefeated = true
+      }
+    } else if (enemy.kind === 'boss' && enemy.hp <= enemy.maxHp * boss.enrageAt) {
+      enemy.enraged = true
     }
   }
   private enemiesNear(center: Point, radius: number) {
     return this.enemies.filter((enemy) => enemy.hp > 0 && distance(center, enemy) <= radius)
   }
-  private addEffect(kind: Effect['kind'], { x, y }: Point, radius: number, life: number) {
+  private addEffect(kind: VisualEffect['kind'], { x, y }: Point, radius: number, life: number) {
     this.effects.push({ kind, x, y, radius, life })
   }
-  private impact(tower: Tower, enemy: Enemy) {
+  private impact(tower: Tower, enemy: Enemy, damage = tower.unit.damage, piercesArmor = false) {
     const unit = tower.unit
-    this.shots.push({ x: tower.x, y: tower.y, tx: enemy.x, ty: enemy.y, life: 0.12, color: unit.color })
-    this.damage(enemy, unit.damage, unit.type)
+    this.shots.push({
+      x: tower.x, y: tower.y, tx: enemy.x, ty: enemy.y,
+      life: 0.12, color: unit.color, source: unit.id,
+    })
+    this.damage(enemy, damage, unit.type, piercesArmor)
   }
   private attack(tower: Tower, nearby: Enemy[]) {
     const unit = tower.unit
     const target = nearby[0]
-    tower.cooldown = unit.interval
+    const mastered = tower.level === 3
+    tower.cooldown = unit.interval * this.modifiers.cooldownMultiplier
     switch (unit.id) {
-      case 'B': {
-        const destination = positionAt(progress(target) + this.enemySpeed(target) * chargeDelay)
-        this.addEffect('charge', destination, blastRadius, chargeDelay)
+      case 'A': {
+        const deadeye = mastered && ++tower.volleys === 3
+        if (deadeye) tower.volleys = 0
+        this.impact(tower, target, unit.damage * (deadeye ? 2 : 1), deadeye)
         break
       }
-      case 'C':
-        this.addEffect('oil', target, 75, 3)
-        for (const enemy of this.enemiesNear(target, 75)) this.impact(tower, enemy)
+      case 'B': {
+        const { x, y } = this.positionAt(this.progress(target) + this.enemySpeed(target) * charge.delay)
+        this.effects.push({
+          kind: 'charge', x, y, radius: charge.radius, life: charge.delay,
+          damage: unit.damage, damageType: unit.type, cluster: mastered,
+        })
         break
+      }
+      case 'C': {
+        const { x, y } = target
+        const { radius, slow } = mastered ? tarSlick : { radius: 75, slow: 0.45 }
+        this.effects.push({ kind: 'oil', x, y, radius, life: 3, slow })
+        for (const enemy of this.enemiesNear(target, radius)) this.impact(tower, enemy)
+        break
+      }
       case 'D': {
         this.addEffect('pull', target, 110, 0.35)
-        const center = progress(target)
-        for (const enemy of this.enemiesNear(target, 110)) {
+        const affected = this.enemiesNear(target, 110)
+        const rearmost = Math.min(...affected.map((enemy) => this.progress(enemy)))
+        const anchor = mastered ? Math.max(0, rearmost - gravityWell.pastRear) : rearmost
+        const pull = mastered ? gravityWell.pull : 70
+        for (const enemy of affected) {
           this.impact(tower, enemy)
-          const current = progress(enemy)
-          const offset = Math.max(-70, Math.min(center - current, 70))
-          Object.assign(enemy, positionAt(current + offset))
+          Object.assign(enemy, this.positionAt(Math.max(anchor, this.progress(enemy) - pull)))
         }
         break
       }
-      case 'E':
+      case 'E': {
+        const ignited = mastered ? this.enemiesNear(target, wildfireRadius) : [target]
         this.impact(tower, target)
-        target.burn = 3
+        for (const enemy of ignited) enemy.burn = 3
         break
-      case 'F':
-        for (const enemy of nearby.slice(0, 3)) this.impact(tower, enemy)
+      }
+      case 'F': {
+        const targets = mastered && tower.volleys === 5 ? nearby : nearby.slice(0, 3)
+        for (const enemy of targets) this.impact(tower, enemy)
         if (++tower.volleys === 6) {
           tower.volleys = 0
           tower.reload = 2
+        }
+        break
+      }
+      case 'G':
+        if (mastered) {
+          this.addEffect('whirlwind', tower, this.attackRange(unit), 0.25)
+          for (const enemy of nearby) this.impact(tower, enemy)
+        } else {
+          this.impact(tower, target)
         }
         break
       case 'H':
@@ -219,47 +319,76 @@ export class Game {
       if (effect.life > 0) {
         this.effects.push(effect)
       } else if (effect.kind === 'charge') {
-        const unit = member('B')
         this.addEffect('blast', effect, effect.radius, 0.35)
-        for (const enemy of this.enemiesNear(effect, effect.radius)) this.damage(enemy, unit.damage, unit.type)
+        for (const enemy of this.enemiesNear(effect, effect.radius)) {
+          this.damage(enemy, effect.damage, effect.damageType)
+        }
+        if (effect.cluster) {
+          this.effects.push({
+            kind: 'charge', x: effect.x, y: effect.y, radius: clusterCharge.radius,
+            life: clusterCharge.delay, damage: effect.damage * clusterCharge.damageRatio,
+            damageType: effect.damageType,
+          })
+        }
       }
     }
   }
   private updateSlow(enemy: Enemy) {
     enemy.duration = 0
+    enemy.slow = 0
     for (const effect of this.effects) {
       if (effect.kind === 'oil' && distance(enemy, effect) <= effect.radius) {
         enemy.duration = Math.max(enemy.duration, effect.life)
+        enemy.slow = Math.max(enemy.slow, effect.slow)
       }
     }
-    enemy.slow = enemy.duration > 0 ? 0.45 : 0
+  }
+  private healAllies(healer: Enemy) {
+    if (healer.hp <= 0 || healer.kind !== 'healer') return
+    healer.healIn = remaining(healer.healIn)
+    if (healer.healIn > 0) return
+    healer.healIn = healing.interval
+    for (const enemy of this.enemiesNear(healer, healing.radius)) {
+      if (enemy === healer || enemy.hp >= enemy.maxHp) continue
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + healing.amount)
+      enemy.healFlash = healing.flash
+    }
   }
   private tick() {
+    const { path } = this.map
     this.shots = this.shots.filter((shot) => (shot.life = remaining(shot.life)) > 0)
-    if (this.pending && (this.spawnIn -= step) <= timerEpsilon) {
-      const hp = (4 + 4 * this.wave) * (this.buff === 'Health' ? 1.5 : 1)
-      this.enemies.push({ ...path[0], next: 1, slow: 0, duration: 0, burn: 0, hp, maxHp: hp })
-      this.pending--
+    if (this.pending.length && (this.spawnIn -= step) <= timerEpsilon) {
+      const kind = this.pending.shift()!
+      const { hpMultiplier, shield } = enemyStats[kind]
+      const hp = (4 + 4 * this.wave) * hpMultiplier * (this.buff === 'Health' ? 1.5 : 1)
+      this.enemies.push({
+        ...path[0], kind, shield, next: 1, slow: 0, duration: 0, burn: 0, hp, maxHp: hp,
+        healIn: healing.interval, healFlash: 0,
+      })
       this.spawnIn += this.spawnInterval
     }
     this.advanceEffects()
     for (const enemy of this.enemies) {
       if (enemy.hp > 0 && enemy.burn > 0) this.damage(enemy, 2 * Math.min(step, enemy.burn), 'Magic')
       enemy.burn = remaining(enemy.burn)
+      enemy.healFlash = remaining(enemy.healFlash)
       this.updateSlow(enemy)
     }
     for (const tower of this.towers) {
       tower.cooldown = remaining(tower.cooldown)
       tower.reload = remaining(tower.reload)
       if (tower.cooldown > 0 || tower.reload > 0) continue
-      const nearby = this.enemiesNear(tower, tower.unit.range)
+      const nearby = this.enemiesNear(tower, this.attackRange(tower.unit))
       if (nearby.length) this.attack(tower, nearby)
     }
+    for (const enemy of this.enemies) this.healAllies(enemy)
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue
       this.updateSlow(enemy)
-      Object.assign(enemy, positionAt(progress(enemy) + this.enemySpeed(enemy) * step))
-      if (enemy.next === path.length && --this.lives === 0) {
+      Object.assign(enemy, this.positionAt(this.progress(enemy) + this.enemySpeed(enemy) * step))
+      if (enemy.next < path.length) continue
+      this.lives = Math.max(0, this.lives - (enemy.kind === 'boss' ? boss.escapeLives : 1))
+      if (this.lives === 0) {
         this.phase = 'lost'
         this.shots = []
         this.effects = []
@@ -267,11 +396,17 @@ export class Game {
       }
     }
     this.enemies = this.enemies.filter((e) => e.hp > 0 && e.next < path.length)
-    if (!this.pending && !this.enemies.length) {
+    if (!this.pending.length && !this.enemies.length) {
       this.shots = []
       this.effects = []
-      this.phase = this.wave === WAVES ? 'won' : 'ready'
-      if (this.phase === 'ready') this.countdown = 5
+      if (this.wave === WAVES) {
+        this.phase = 'won'
+      } else if (this.bossDefeated) {
+        this.offers = this.drawRewards(this.rewards)
+        this.phase = 'reward'
+      } else {
+        this.beginIntermission()
+      }
     }
   }
 }
