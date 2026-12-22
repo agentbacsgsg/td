@@ -1,3 +1,4 @@
+import { copyName } from './panel'
 import type { DefenderReport, RunReport } from './stats'
 import './report.css'
 
@@ -60,18 +61,6 @@ function figures(d: DefenderReport): Figure[] {
   ]
 }
 
-// Copies are numbered in deployment order, which the damage sorting does not keep.
-function displayNames(defenders: DefenderReport[]) {
-  const names = new Map<number, string>()
-  const deployed = [...defenders].sort((a, b) => a.id - b.id)
-  for (const d of deployed) {
-    const copies = deployed.filter((other) => other.unitId === d.unitId)
-    const suffix = copies.length > 1 ? ' (copy ' + (copies.indexOf(d) + 1) + ')' : ''
-    names.set(d.id, d.name + suffix)
-  }
-  return names
-}
-
 function entry(d: DefenderReport, name: string) {
   const item = element('li', d.sold ? 'report-entry report-sold' : 'report-entry')
   const heading = element('h4')
@@ -87,9 +76,8 @@ function entry(d: DefenderReport, name: string) {
 
 function defenderList(defenders: DefenderReport[]) {
   if (!defenders.length) return element('div', 'report-empty', 'No defenders were deployed.')
-  const names = displayNames(defenders)
   const list = element('ol', 'report-defenders')
-  list.append(...defenders.map((d) => entry(d, names.get(d.id)!)))
+  list.append(...defenders.map((d) => entry(d, copyName(defenders, d.id))))
   return list
 }
 

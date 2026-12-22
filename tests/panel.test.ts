@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { Confirmation, copyOf, isHeldActivation, tooSoon } from '../src/panel'
+import { Confirmation, copyName, isHeldActivation, tooSoon } from '../src/panel'
+import { Game } from '../src/simulation'
+import { summarize } from '../src/stats'
 
 function armed(at = 1000) {
   const sale = new Confirmation()
@@ -10,7 +12,21 @@ function armed(at = 1000) {
 test.each([0, 150, 390, 600, 699])('a second press %i ms after arming is ignored', (delay) => {
   const sale = armed()
   expect(sale.press(1000 + delay, 'active')).toBe('waiting')
-  expect(sale.press(1700, 'active')).toBe('confirmed')
+})
+
+test('an early press restarts the wait', () => {
+  const sale = armed()
+  expect(sale.press(1600, 'active')).toBe('waiting')
+  expect(sale.press(2299, 'active')).toBe('waiting')
+  expect(sale.press(2999, 'active')).toBe('confirmed')
+})
+
+test.each([50, 360, 699])('tapping every %i ms never confirms, however long it goes on', (gap) => {
+  const sale = armed()
+  const results = Array.from({ length: 400 }, (_, i) => sale.press(1000 + (i + 1) * gap, 'active'))
+  expect(results).not.toContain('confirmed')
+  // The lifetime runs from the first press, so the request lapses and a later press starts over.
+  expect(results).toContain('armed')
 })
 
 test.each([700, 2000, 3999])('a second press %i ms after arming confirms', (delay) => {
@@ -31,7 +47,7 @@ test('the armed state ends 4 s after arming', () => {
   expect(sale.lapse(5001, 'active')).toBe(false)
 })
 
-test('an ignored press does not extend the armed state', () => {
+test('an ignored press does not extend the lifetime', () => {
   const sale = armed()
   sale.press(1500, 'active')
   expect(sale.lapse(5000, 'active')).toBe(true)
@@ -71,12 +87,32 @@ test.each([
   expect(isHeldActivation({ key, repeat })).toBe(held)
 })
 
-test('copies of one character are numbered in deployment order', () => {
-  const towers = ['A', 'B', 'A', 'A'].map((id) => ({ unit: { id } }))
-  expect(towers.map((tower) => copyOf(towers, tower))).toEqual([
-    { number: 1, count: 3 },
-    { number: 1, count: 1 },
-    { number: 2, count: 3 },
-    { number: 3, count: 3 },
+function deployed(...unitIds: string[]) {
+  return unitIds.map((unitId, i) => ({ id: i + 1, unitId, name: unitId === 'A' ? 'Yusuf' : 'Derek' }))
+}
+
+test('copies are numbered in deployment order, and only when there are several', () => {
+  const all = deployed('A', 'G', 'A', 'A')
+  expect(all.map((copy) => copyName(all, copy.id))).toEqual(['Yusuf #1', 'Derek', 'Yusuf #2', 'Yusuf #3'])
+  expect(copyName(all, 3, ' number ')).toBe('Yusuf number 2')
+})
+
+test('numbers follow deployment order whatever order the list is in', () => {
+  const sorted = deployed('A', 'A', 'A').reverse()
+  expect(sorted.map((copy) => copyName(sorted, copy.id))).toEqual(['Yusuf #3', 'Yusuf #2', 'Yusuf #1'])
+})
+
+test('a sold copy keeps its place, so later numbers never change', () => {
+  const game = new Game(['A'])
+  game.gold = 1000
+  game.place(112, 96)
+  game.place(160, 96)
+  const [first, second] = game.towers
+  expect(game.sell(first)).toBe(true)
+  expect(copyName(game.stats.defenders, second.id)).toBe('Yusuf #2')
+  game.place(112, 96)
+  expect(game.stats.defenders.map((copy) => copyName(game.stats.defenders, copy.id))).toEqual([
+    'Yusuf #1', 'Yusuf #2', 'Yusuf #3',
   ])
+  expect(copyName(summarize(game.stats).defenders, second.id)).toBe('Yusuf #2')
 })

@@ -34,7 +34,7 @@ The player can set each deployed copy to attack the first, last, strongest or we
 
 ## Selling
 
-Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts from 0.7 s after the first, and the request lapses after 4 s, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
+Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts only after 0.7 s without another press on Sell. The request lapses 4 s after the first press, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
 
 ## Run statistics
 
@@ -44,6 +44,7 @@ Victory and defeat both show a report below the battlefield with run totals and 
 - Charges, slicks and burns credit the copy that caused them, even after it is sold. A burn belongs to the copy that last refreshed it.
 - Slow time counts once per enemy at any moment, for the strongest slick. Ties go to the slick with the longest time left, then the oldest. Pull counts the path distance a surviving enemy was moved back.
 - Combat time excludes pauses, countdowns and reward choices. Double speed does not change the figures.
+- Copies of a character are numbered in deployment order over the run, sold ones included. The panel and the report use the same number.
 - Damage per second divides by the combat time a copy was deployed. Damage per gold divides by all gold spent on it, before any refund.
 
 ## Later scope

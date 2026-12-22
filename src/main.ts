@@ -7,7 +7,7 @@ import { Game, WAVES, type Tower } from './simulation'
 import { targetingModes, type Targeting } from './targeting'
 import { summarize } from './stats'
 import { renderReport } from './report'
-import { Confirmation, copyOf, isHeldActivation, tooSoon } from './panel'
+import { Confirmation, copyName, isHeldActivation, tooSoon } from './panel'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import './style.css'
 
@@ -172,8 +172,14 @@ class Battle extends Phaser.Scene {
   }
 
   private cancelSale() {
-    if (!this.sale.cancel()) return
-    announce('')
+    if (!this.sale.cancel()) return false
+    this.showCancelled()
+    return true
+  }
+
+  private showCancelled() {
+    // The end of a run has its own announcement.
+    if (!this.finished) announce('Sale cancelled.')
     this.showSellLabel()
   }
 
@@ -238,9 +244,9 @@ class Battle extends Phaser.Scene {
     this.until = 0
     portrait(el('hero') as HTMLCanvasElement, unit.id)
     el('cost').textContent = String(unit.cost)
-    const copy = tower && copyOf(this.run.towers, tower)
-    el('name').textContent = unit.name + (copy && copy.count > 1 ? ' #' + copy.number : '') +
-      (tower ? ' · Lv ' + tower.level : '')
+    el('name').textContent = tower
+      ? copyName(this.run.stats.defenders, tower.id) + ' · Lv ' + tower.level
+      : unit.name
     el('role').textContent = unit.role
     el('stats').textContent = stats(this.run.effectiveStats(unit))
     el('ability').textContent = unit.ability
@@ -289,9 +295,11 @@ class Battle extends Phaser.Scene {
         const { towers } = this.run
         const next = towers[(towers.indexOf(this.inspecting!) + 1) % towers.length]
         if (next) {
+          // Cancel first, so that one message can carry both pieces of news.
+          const cancelled = this.cancelSale()
           this.select(next.unit, next)
-          const { number, count } = copyOf(towers, next)
-          announce(next.unit.name + ', copy ' + number + ' of ' + count + ', level ' + next.level)
+          announce((cancelled ? 'Sale cancelled. ' : '') +
+            copyName(this.run.stats.defenders, next.id, ' number ') + ', level ' + next.level)
         }
         return
       }
@@ -398,6 +406,8 @@ class Battle extends Phaser.Scene {
     this.run = new Game(ids, crypto.getRandomValues(new Uint32Array(1))[0], map)
     el('location').textContent = '✦ ' + map.name
     el('board').setAttribute('aria-label', map.name + ' battlefield')
+    // A request left over from the last run is dropped without a message.
+    this.sale.cancel()
     this.clearReport()
     el('inventory').hidden = true
     el('inventory').removeAttribute('open')
@@ -436,10 +446,7 @@ class Battle extends Phaser.Scene {
     if (el('battle').hidden) return
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
-    if (this.sale.lapse(performance.now(), g.phase)) {
-      announce('')
-      this.showSellLabel()
-    }
+    if (this.sale.lapse(performance.now(), g.phase)) this.showCancelled()
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)

@@ -70,7 +70,7 @@ section {
 }
 #board {
   position: relative;
-  align-self: center;
+  align-self: start;
   outline: 3px solid #121828;
   border-color: #978069;
 }
