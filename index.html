@@ -34,6 +34,7 @@
             <div id="overlay" hidden>
               <h2 id="message"></h2>
               <button id="again">Play again</button>
+              <button id="toReport" hidden>See run report</button>
             </div>
           </div>
           <aside>
@@ -74,6 +75,7 @@
           <button id="reset">Restart</button>
         </footer>
         <div id="announce" class="announce" role="status"></div>
+        <div id="report" role="region" aria-label="Run report" tabindex="-1" hidden></div>
       </div>
     </main>
     <script type="module" src="/src/main.ts"></script>

@@ -16,16 +16,20 @@ export function isHeldActivation({ key, repeat }: { key: string; repeat: boolean
 export type Press = 'armed' | 'waiting' | 'confirmed'
 
 // An action that needs two presses. The context is the game phase the first press was made in.
+// An early press restarts the wait, so repeated taps never confirm. The lifetime does not restart.
 export class Confirmation {
-  private armed?: { at: number; context: string }
+  private armed?: { since: number; pressed: number; context: string }
 
   press(now: number, context: string): Press {
     this.lapse(now, context)
     if (!this.armed) {
-      this.armed = { at: now, context }
+      this.armed = { since: now, pressed: now, context }
       return 'armed'
     }
-    if (tooSoon(this.armed.at, now)) return 'waiting'
+    if (tooSoon(this.armed.pressed, now)) {
+      this.armed.pressed = now
+      return 'waiting'
+    }
     this.armed = undefined
     return 'confirmed'
   }
@@ -33,7 +37,7 @@ export class Confirmation {
   // Cancels an arm that has run out or was made in another phase. True if it did.
   lapse(now: number, context: string) {
     if (!this.armed) return false
-    if (this.armed.context === context && now - this.armed.at < confirmLifetime) return false
+    if (this.armed.context === context && now - this.armed.since < confirmLifetime) return false
     return this.cancel()
   }
 
@@ -45,8 +49,13 @@ export class Confirmation {
   }
 }
 
-// Numbers a defender among the deployed copies of its character, in deployment order.
-export function copyOf<T extends { unit: { id: string } }>(towers: readonly T[], tower: T) {
-  const copies = towers.filter((other) => other.unit.id === tower.unit.id)
-  return { number: copies.indexOf(tower) + 1, count: copies.length }
+type Deployment = { id: number; unitId: string; name: string }
+
+// Numbers copies of a character in deployment order over the whole run, sold ones included, so a
+// number never changes. A character deployed only once keeps its plain name.
+export function copyName(deployed: readonly Deployment[], id: number, mark = ' #') {
+  const copy = deployed.find((other) => other.id === id)!
+  const copies = deployed.filter((other) => other.unitId === copy.unitId)
+  if (copies.length < 2) return copy.name
+  return copy.name + mark + copies.filter((other) => other.id <= id).length
 }

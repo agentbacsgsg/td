@@ -70,7 +70,7 @@ section {
 }
 #board {
   position: relative;
-  align-self: center;
+  align-self: start;
   outline: 3px solid #121828;
   border-color: #978069;
 }
@@ -544,6 +544,9 @@ body:has(#battle:not([hidden])) { align-items: start; }
   #offers span { margin-bottom: 4px; }
 }
 
+#toReport { margin-top: 10px; font-size: 22px; }
+#report { margin-top: 18px; }
+#report:focus-visible { outline: 3px solid #fff5ac; outline-offset: 2px; }
 .announce {
   position: absolute;
   width: 1px;
@@ -551,4 +554,8 @@ body:has(#battle:not([hidden])) { align-items: start; }
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+@media (max-width: 480px) {
+  #message { margin-bottom: 2px; font-size: 44px; }
+  #toReport { margin-top: 6px; }
 }
