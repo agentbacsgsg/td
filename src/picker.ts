@@ -83,7 +83,7 @@ export function setupPicker(
   root: HTMLElement,
   onStart: (ids: string[]) => void,
   onBack: () => void,
-): () => void {
+): (previous?: readonly string[]) => void {
   const selection = new SquadSelection(roster)
   const byId = new Map(roster.map((character) => [character.id, character]))
   root.classList.add('squad-picker')
@@ -247,8 +247,8 @@ export function setupPicker(
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
   })
 
-  return () => {
-    selection.open()
+  return (previous) => {
+    selection.open(previous)
     render()
     cards.forEach((card, index) => (card.tabIndex = index === 0 ? 0 : -1))
     slots.forEach(({ slot }, index) => (slot.tabIndex = index === 0 ? 0 : -1))

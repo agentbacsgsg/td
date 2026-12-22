@@ -20,6 +20,12 @@
         <div id="routes"></div>
         <button id="closeAtlas">Back</button>
       </dialog>
+      <dialog id="saved" aria-labelledby="savedTitle">
+        <h2 id="savedTitle"></h2>
+        <p id="savedInfo"></p>
+        <button id="resume">Resume run</button>
+        <button id="discard"></button>
+      </dialog>
       <div id="battle" hidden>
         <header>
           <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>
@@ -29,6 +35,7 @@
         </header>
         <div id="modifier" role="status"><span id="buff"></span><span id="buffInfo"></span></div>
         <div id="foes" aria-label="Wave enemies"></div>
+        <div id="saveNote" role="status"></div>
         <section>
           <div id="board" aria-label="Forest battlefield">
             <div id="overlay" hidden>

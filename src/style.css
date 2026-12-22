@@ -495,6 +495,28 @@ body:has(#battle:not([hidden])) { align-items: start; }
 #boss { color: #ffce75; }
 #boss b { font-weight: 400; color: #ff9989; }
 
+#saveNote {
+  color: #ffb48f;
+  font: 14px/1.4 system-ui;
+  margin-bottom: 8px;
+}
+#saveNote:empty { margin: 0; }
+#saved {
+  width: min(460px, 94vw);
+  border: 3px solid #95816c;
+  border-radius: 10px;
+  background: #171e30;
+  color: #fff1cc;
+  text-align: center;
+  padding: 20px;
+}
+#saved::backdrop { background: #080c1ace; }
+#saved h2 { font-size: 38px; }
+/* Phones hide paragraphs to save room, but this one says what the dialog is about. */
+#saved p { display: block; font: 16px/1.5 system-ui; margin: 10px 0 16px; }
+#saved button { min-height: 48px; padding: 8px 16px; margin: 4px; font-size: 24px; }
+#resume { background: #216754; border-color: #61b997; }
+
 #loot {
   width: min(760px, 94vw);
   max-height: 94dvh;
@@ -544,7 +566,7 @@ body:has(#battle:not([hidden])) { align-items: start; }
   #offers span { margin-bottom: 4px; }
 }
 
-#toReport { margin-top: 10px; font-size: 22px; }
+#toReport { min-height: 44px; margin-top: 10px; font-size: 22px; }
 #report { margin-top: 18px; }
 #report:focus-visible { outline: 3px solid #fff5ac; outline-offset: 2px; }
 .announce {

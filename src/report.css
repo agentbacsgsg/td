@@ -128,3 +128,14 @@
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 5px 4px;
 }
+
+.run-report .report-again {
+  display: block;
+  width: min(100%, 320px);
+  min-height: 48px;
+  margin: 14px auto 0;
+  border: 3px solid #61b997;
+  border-radius: 8px;
+  background: #216754;
+  font: 26px 'Jersey 10', monospace;
+}

@@ -1,10 +1,10 @@
 import { boss, enemyStats, healing, spawnKind, type EnemyKind } from './enemies'
 import { maps, type MapData, type Point } from './maps'
-import { createRewardDraw, initialModifiers, rewardBonus, type Reward } from './rewards'
+import { createRewardDraw, initialModifiers, rewardBonus, rewardById, type Reward } from './rewards'
 import { member, type Character } from './roster'
 import {
   createStats, recordCombatTime, recordDamage, recordDeploy, recordLeak, recordPull, recordSale,
-  recordSlow, recordUpgrade,
+  recordSlow, recordUpgrade, type DefenderStats, type RunStats,
 } from './stats'
 import { orderTargets, type Targeting } from './targeting'
 import { charge, clusterCharge, gravityWell, tarSlick, upgradeFor, wildfireRadius } from './upgrades'
@@ -54,12 +54,54 @@ type VisualEffect = Area & { kind: 'blast' | 'pull' | 'strike' | 'whirlwind' }
 type Oil = Area & { kind: 'oil'; ownerId: number; slow: number }
 type Effect = Charge | VisualEffect | Oil
 
+// A save leaves out what can be derived. A tower's unit and level come from its statistics entry.
+type SavedTower = Omit<Tower, 'unit' | 'level' | 'spent'>
+type SavedDefender = Omit<DefenderStats, 'name' | 'spent' | 'refunded'>
+// Plain data only, so a run survives JSON. Shots are brief visuals and are left out.
+export type RunSnapshot = {
+  mapId: string
+  squad: string[]
+  gold: number
+  lives: number
+  wave: number
+  bossDefeated: boolean
+  phase: Game['phase']
+  countdown: number
+  offers: string[]
+  rewards: string[]
+  rewardSeed: number
+  towers: SavedTower[]
+  stats: Omit<RunStats, 'defenders'> & { defenders: SavedDefender[] }
+  enemies: Enemy[]
+  effects: Effect[]
+  pending: EnemyKind[]
+  spawnIn: number
+  spawnInterval: number
+  elapsed: number
+}
+
 function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
 function remaining(time: number, seconds = step) {
   return time > seconds + timerEpsilon ? time - seconds : 0
+}
+
+function refundFor(spent: number) {
+  return Math.floor(spent * refundRate + timerEpsilon)
+}
+
+// The unit and the gold spent on a copy that reached this level.
+function atLevel(unitId: string, level: number) {
+  const copy = { unit: member(unitId), level: 1, spent: member(unitId).cost }
+  while (copy.level < level) {
+    const upgrade = upgradeFor(copy)!
+    copy.unit = upgrade.unit
+    copy.spent += upgrade.cost
+    copy.level++
+  }
+  return copy
 }
 
 export class Game {
@@ -93,6 +135,57 @@ export class Game {
     for (let i = 1; i < path.length; i++) {
       this.pathDistances.push(this.pathDistances[i - 1] + distance(path[i - 1], path[i]))
     }
+  }
+  snapshot(): RunSnapshot {
+    const { gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed } = this
+    return {
+      gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed,
+      mapId: this.map.id,
+      squad: this.squad.map((unit) => unit.id),
+      offers: this.offers.map((reward) => reward.id),
+      rewards: this.rewards.map((reward) => reward.id),
+      rewardSeed: this.drawRewards.seed(),
+      towers: this.towers.map(({ unit, level, spent, ...tower }) => tower),
+      stats: {
+        ...this.stats,
+        defenders: this.stats.defenders.map(({ name, spent, refunded, ...entry }) => ({ ...entry })),
+      },
+      enemies: this.enemies.map((enemy) => ({ ...enemy })),
+      effects: this.effects.map((effect) => ({ ...effect })),
+      pending: [...this.pending],
+    }
+  }
+  // Expects data that has already been checked. See decodeRun.
+  static restore(saved: RunSnapshot): Game {
+    const map = maps.find((entry) => entry.id === saved.mapId)
+    if (!map) throw new Error('Unknown map')
+    const game = new Game(saved.squad, saved.rewardSeed, map)
+    const { gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed } = saved
+    Object.assign(game, {
+      gold, lives, wave, bossDefeated, phase, countdown, spawnIn, spawnInterval, elapsed,
+    })
+    game.offers = saved.offers.map(rewardById)
+    game.rewards = saved.rewards.map(rewardById)
+    for (const id of saved.rewards) {
+      const { gold: _gold, lives: _lives, ...modifiers } = rewardBonus(id)
+      Object.assign(game.modifiers, modifiers)
+    }
+    const defenders = saved.stats.defenders.map((entry) => {
+      const { spent } = atLevel(entry.unitId, entry.level)
+      const refunded = entry.sold ? refundFor(spent) : 0
+      return { ...entry, name: member(entry.unitId).name, spent, refunded }
+    })
+    game.stats = { ...saved.stats, defenders }
+    // Every deployment adds one entry, so ids run from 1 without gaps.
+    game.nextTowerId = defenders.length + 1
+    game.towers = saved.towers.map((tower) => {
+      const { unitId, level } = defenders[tower.id - 1]
+      return { ...tower, ...atLevel(unitId, level) }
+    })
+    game.enemies = saved.enemies.map((enemy) => ({ ...enemy }))
+    game.effects = saved.effects.map((effect) => ({ ...effect }))
+    game.pending = [...saved.pending]
+    return game
   }
   get buff() {
     return buffs[this.phase === 'ready' || this.phase === 'reward' ? this.wave : this.wave - 1]
@@ -162,7 +255,7 @@ export class Game {
     return true
   }
   refund(tower: Tower) {
-    return Math.floor(tower.spent * refundRate + timerEpsilon)
+    return refundFor(tower.spent)
   }
   sell(tower: Tower) {
     if ((this.phase !== 'ready' && this.phase !== 'active') || !this.towers.includes(tower)) return false

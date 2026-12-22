@@ -41,7 +41,8 @@ export class SquadSelection {
     return validateSquad(this.members, this.roster)
   }
 
-  open() {
+  open(previous?: readonly string[]) {
+    if (previous) this.previous = [...previous]
     this.started = false
     this.message = ''
     this.members = [...this.previous]

@@ -47,6 +47,12 @@ Victory and defeat both show a report below the battlefield with run totals and 
 - Copies of a character are numbered in deployment order over the run, sold ones included. The panel and the report use the same number.
 - Damage per second divides by the combat time a copy was deployed. Damage per gold divides by all gold spent on it, before any refund.
 
+## Saved runs
+
+One unfinished run is saved in the browser. It is handed over about twice a second, when the phase changes and when the page is hidden, but if the whole browser is killed up to about a minute may be lost, because the browser decides when to write to disk. It covers the map, squad, defenders, enemies, effects in play, wave progress, timers, rewards, targeting, run statistics, gold, lives and the reward generator, so a resumed run continues exactly like an uninterrupted one. Game speed, the selected defender and an open sale request are not saved. A resumed run is paused, except in a reward choice.
+
+The simulation converts its state to and from plain data, and [save](../src/save.ts) checks and stores it. Values that follow from others, such as a defender's stats and gold spent, are rebuilt instead of stored. Raise the save version whenever an older save could no longer continue correctly. Damaged or incompatible saves are refused with a message and are never partly loaded. Finishing or restarting removes the save. If storage is blocked or full, play continues with a warning. Accounts, cloud sync and multiple saves are out of scope.
+
 ## Later scope
 
 Follow the [game design](GAME_DESIGN.md) for squad synergies once the owner confirms the roster. Roster, balance, reward pools and unlock rules remain open. Daily challenges are optional. Multiplayer, accounts, public hosting and leaderboards are outside the prototype.

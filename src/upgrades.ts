@@ -71,7 +71,9 @@ const upgrades: Record<string, readonly [Upgrade, Upgrade]> = {
   ],
 }
 
-export function upgradeFor(tower: Tower) {
+export const MAX_LEVEL = 3
+
+export function upgradeFor(tower: Pick<Tower, 'unit' | 'level'>) {
   const upgrade = upgrades[tower.unit.id]?.[tower.level - 1]
   if (!upgrade) return
   return { cost: upgrade.cost, unit: { ...tower.unit, ...upgrade.changes } }
