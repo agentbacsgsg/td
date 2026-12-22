@@ -10,7 +10,7 @@ Use Node.js 22.12 or newer in the 22.x line and npm. Run `npm ci`, then `npm run
 
 1. Open **Map** to preview Mosswood Pass, Amber Ravine and Frostmere. Choose six different defenders, then start a run.
 2. Select a defender below the map or press 1–6. Tap open ground to deploy. You can place multiple copies. Try Yusuf and Capri near bends.
-3. Tap a deployed defender to see its range, next upgrade and price. Level 2 improves stats. Level 3 unlocks a special ability for that copy. Tap **Back to deployment** to build again.
+3. Tap a deployed defender to see its range, next upgrade and price. Level 2 improves stats. Level 3 unlocks a special ability for that copy. Choose which enemy that copy attacks: first, last, strongest or weakest. Tap the active choice again to return to the default, the earliest arrival. Press E to cycle through deployed defenders from the keyboard. Tap **Back to deployment** to build again.
 4. Start wave one. Double speed affects combat only. Later waves start after five unpaused seconds unless you start them early.
 5. Watch for runners, tanks, shielded enemies and healers. Each escape costs one life, or three for a boss. The bosses in waves 2 and 4 speed up at half health.
 6. Defeat a boss and finish its wave to choose one of three rewards. The countdown waits for your choice. Open the reward summary below the lineup to review your picks.
