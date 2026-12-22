@@ -176,10 +176,11 @@ class Battle extends Phaser.Scene {
   }
 
   private setupSelling() {
-    button('sell').onclick = () => {
+    button('sell').onclick = (event) => {
       const tower = this.inspecting
       if (this.paused || !tower) return
-      const press = this.sale.press(performance.now(), this.run.phase)
+      // Timed by when the press happened, so a busy page cannot make a double tap look slow.
+      const press = this.sale.press(event.timeStamp, this.run.phase)
       const refund = this.run.refund(tower)
       if (press === 'armed') {
         button('sell').textContent = 'Confirm · ' + refund + ' gold'
@@ -335,15 +336,14 @@ class Battle extends Phaser.Scene {
       this.pointer = undefined
     })
     button('deploy').onclick = () => this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
-    button('upgrade').onclick = () => {
+    button('upgrade').onclick = (event) => {
       const tower = this.inspecting
-      const now = performance.now()
-      if (this.paused || !tower || tooSoon(this.upgradedAt, now)) return
+      if (this.paused || !tower || tooSoon(this.upgradedAt, event.timeStamp)) return
       const focused = document.activeElement === button('upgrade')
       // Text below the buttons can get shorter. Holding the height stops the page from scrolling.
       el('battle').style.minHeight = el('battle').offsetHeight + 'px'
       if (!this.run.upgrade(tower)) return
-      this.upgradedAt = now
+      this.upgradedAt = event.timeStamp
       this.select(tower.unit, tower)
       const next = upgradeFor(tower)
       if (focused && (!next || this.run.gold < next.cost)) button('deploy').focus()
