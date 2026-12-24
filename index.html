@@ -26,6 +26,19 @@
         <button id="resume">Resume run</button>
         <button id="discard"></button>
       </dialog>
+      <dialog id="mixer" aria-labelledby="mixerTitle">
+        <form method="dialog">
+          <h2 id="mixerTitle">Sound settings</h2>
+          <label for="musicVolume">Background music <output id="musicLevel" for="musicVolume"></output></label>
+          <input id="musicVolume" type="range" min="0" max="100" />
+          <label for="effectsVolume">Sound effects <output id="effectsLevel" for="effectsVolume"></output></label>
+          <input id="effectsVolume" type="range" min="0" max="100" />
+          <div>
+            <button type="button" id="muteAudio">Mute all</button>
+            <button id="closeMixer">Done</button>
+          </div>
+        </form>
+      </dialog>
       <div id="battle" hidden>
         <header>
           <h1><canvas id="crest" width="16" height="16"></canvas>Briarwatch</h1>

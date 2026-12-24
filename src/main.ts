@@ -9,10 +9,15 @@ import { targetingModes, type Targeting } from './targeting'
 import { summarize } from './stats'
 import { renderReport } from './report'
 import { Confirmation, copyName, isHeldActivation, tooSoon } from './panel'
-import { drawIcons, landscape, figure, portrait, sprite } from './art'
+import { drawIcons, landscape, figure, portrait } from './art'
+import { impact, weather } from './atmosphere'
+import { setupSound, sound } from './soundControls'
+import { drawEffects, flame, muzzle } from './combatArt'
+import { advanceCombat } from './fuse'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
+const mixer = el('mixer') as HTMLDialogElement
 const button = (id: string) => el(id) as HTMLButtonElement
 const announce = (text: string) => (el('announce').textContent = text)
 // Only touches the page when the text changes.
@@ -30,63 +35,6 @@ const modifiers: Record<string, string> = {
   Health: '50% more health',
   Horde: 'Double the enemies',
 }
-function drawEffects(c: CanvasRenderingContext2D, game: Game) {
-  for (const effect of game.effects) {
-    const { kind, x, y, radius, life } = effect
-    const color = {
-      charge: '#ffbd5d',
-      blast: '#ff682c',
-      oil: '#393572',
-      pull: '#8136d3',
-      strike: '#ffd231',
-      whirlwind: '#e3edff',
-    }[kind]
-    c.save()
-    c.beginPath()
-    c.arc(x, y, radius, 0, 2 * Math.PI)
-    c.fillStyle = color + (kind === 'charge' ? '33' : '88')
-    c.strokeStyle = color
-    c.lineWidth = 3
-    if (kind === 'charge') c.setLineDash([6, 5])
-    c.fill()
-    c.stroke()
-    if (kind === 'charge') {
-      c.fillStyle = '#342038'
-      c.fillRect(x - 10, y - 7, 20, 14)
-      c.fillStyle = life % 0.4 < 0.2 ? '#ff5050' : '#fff8cd'
-      c.fillRect(x - 6, y - 3, 12, 6)
-    } else if (kind === 'pull') {
-      c.fillStyle = '#221438'
-      c.beginPath()
-      c.arc(x, y, 14, 0, Math.PI * 2)
-      c.fill()
-      c.strokeStyle = '#ffcaff'
-      for (let i = 1; i < 5; i++) {
-        c.beginPath()
-        c.arc(x, y, 18 * i, i + life * 8, i + life * 8 + 4)
-        c.stroke()
-      }
-    } else if (kind === 'whirlwind') {
-      c.lineWidth = 5
-      for (const start of [0, Math.PI]) {
-        c.beginPath()
-        c.arc(x, y, radius - 6, start + life * 15, start + life * 15 + 2)
-        c.stroke()
-      }
-    } else if (kind === 'oil') {
-      c.fillStyle = '#98e8eb'
-      for (let i = 1; i <= 12; i++) {
-        c.fillRect(x + Math.cos(i * 2) * radius * 0.72, y + Math.sin(i * 2) * radius * 0.65, 5, 3)
-      }
-    } else {
-      c.fillStyle = '#fff19c'
-      for (let i = 0; i < 16; i++) {
-        c.fillRect(x + Math.cos(i) * radius * 0.7, y + Math.sin(i) * radius * 0.7, 7, 7)
-      }
-    }
-    c.restore()
-  }
-}
 const targetLabels: Record<Targeting, string> = {
   default: 'earliest arrival',
   first: 'closest to the castle',
@@ -96,11 +44,16 @@ const targetLabels: Record<Targeting, string> = {
 }
 function show(id: string) {
   for (const screen of ['home', 'picker', 'battle']) el(screen).hidden = screen !== id
+  sound.setScene(id === 'battle' ? 'battle' : 'menu')
   window.scrollTo(0, 0)
 }
 
 class Battle extends Phaser.Scene {
   private run = new Game()
+  private seconds = 0
+  private lastWave = 0
+  private cooldowns = new WeakMap<Tower, number>()
+  private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   private speed = 1
   private paused = false
   private pointer?: { x: number; y: number }
@@ -228,6 +181,7 @@ class Battle extends Phaser.Scene {
       card.append(title, reward.description)
       card.onclick = () => {
         if (!g.chooseReward(reward.id)) return
+        sound.play('reward')
         this.loot.close()
         this.showRewards()
         this.select(this.selected, this.inspecting)
@@ -267,6 +221,7 @@ class Battle extends Phaser.Scene {
         announce('Press Sell again to sell ' + tower.unit.name + ' for ' + refund + ' gold.')
       }
       if (press !== 'confirmed' || !this.run.sell(tower)) return
+      sound.play('sell')
       this.select(this.run.squad.find(unit => unit.id === tower.unit.id)!)
       this.pointer = undefined
       this.notice = tower.unit.name + ' sold for ' + refund + ' gold.'
@@ -359,6 +314,7 @@ class Battle extends Phaser.Scene {
         button('choose').focus()
       },
     )
+    setupSound()
     this.setupMaps()
     this.setupTargeting()
     this.setupSelling()
@@ -381,7 +337,7 @@ class Battle extends Phaser.Scene {
     }, true)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.cancelSale()
-      if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
+      if (el('battle').hidden || mixer.open || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
         const { towers } = this.run
         const next = towers[(towers.indexOf(this.inspecting!) + 1) % towers.length]
@@ -414,7 +370,7 @@ class Battle extends Phaser.Scene {
     this.input.on('pointermove', aim)
     this.input.on('gameout', () => (this.pointer = undefined))
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (el('battle').hidden || this.loot.open || this.paused || this.finished || !p.leftButtonDown()) return
+      if (el('battle').hidden || mixer.open || this.loot.open || this.paused || this.finished || !p.leftButtonDown()) return
       aim(p)
       const { x, y } = this.pointer!
       const target = this.run.towers.find(t => Math.hypot(t.x - x, t.y - y) < 20)
@@ -427,6 +383,7 @@ class Battle extends Phaser.Scene {
         return
       }
       const ok = this.run.place(x, y, this.selected)
+      if (ok) sound.play('deploy')
       this.notice = ok
         ? this.selected.name + ' deployed!'
         : this.run.gold < this.selected.cost
@@ -444,6 +401,7 @@ class Battle extends Phaser.Scene {
       // Text below the buttons can get shorter. Holding the height stops the page from scrolling.
       el('battle').style.minHeight = el('battle').offsetHeight + 'px'
       if (!this.run.upgrade(tower)) return
+      sound.play('upgrade')
       this.upgradedAt = event.timeStamp
       this.select(tower.unit, tower)
       const next = upgradeFor(tower)
@@ -501,6 +459,8 @@ class Battle extends Phaser.Scene {
     const { map } = run
     this.terrain = this.terrains[maps.indexOf(map)]
     this.run = run
+    this.lastWave = run.wave
+    for (const tower of run.towers) this.cooldowns.set(tower, tower.cooldown)
     this.saver.begin(run)
     this.saveAt = 0
     this.showSaveWarning(false)
@@ -541,17 +501,31 @@ class Battle extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
-    if (el('battle').hidden) return
+    if (el('battle').hidden || mixer.open) return
     const g = this.run
-    if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
+    sound.setScene(this.paused || this.finished ? 'paused' : 'battle')
+    if (!this.paused && !this.finished) {
+      const lives = g.lives
+      advanceCombat(g, Math.min(delta, 100) / 1000, this.speed, cue => sound.play(cue))
+      if (g.phase === 'won') sound.play('win')
+      else if (g.phase === 'lost') sound.play('lose')
+      else if (g.lives < lives) sound.play('leak')
+      if (g.wave !== this.lastWave) sound.play('wave')
+      this.lastWave = g.wave
+    }
     if (this.sale.lapse(performance.now(), g.phase)) this.showCancelled()
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
     // A new phase is saved at once, which also removes the save as soon as a run ends.
     if (g.phase !== this.savedPhase || performance.now() >= this.saveAt) this.saveRun()
     const c = this.surface
     c.drawImage(this.terrain, 0, 0, 800, 480)
-    drawEffects(c, g)
+    if (!this.paused && !this.finished) this.seconds += Math.min(delta, 100) / 1000
+    if (!this.reducedMotion.matches) weather(c, g.map.id, this.seconds)
+    drawEffects(c, g, this.reducedMotion.matches)
     for (const t of g.towers) {
+      // One cue per attack, even when a single volley hits several enemies.
+      if (t.cooldown > (this.cooldowns.get(t) ?? 0)) sound.play('shot', t.unit.id)
+      this.cooldowns.set(t, t.cooldown)
       if (t === this.inspecting) {
         c.beginPath()
         c.arc(t.x, t.y, g.effectiveStats(t.unit).range, 0, Math.PI * 2)
@@ -574,7 +548,7 @@ class Battle extends Phaser.Scene {
       }
       c.fillStyle = '#33553c88'
       c.fillRect(t.x - 14, t.y + 7, 29, 7)
-      sprite(c, figure(t.unit.id), t.x - 16, t.y - 20, 2)
+      c.drawImage(figure(t.unit.id), t.x - 17, t.y - 20)
       if (t.reload > 0) {
         c.fillStyle = '#24182f'
         c.fillRect(t.x - 15, t.y + 14, 30, 5)
@@ -621,6 +595,13 @@ class Battle extends Phaser.Scene {
       c.fillRect(x - halfWidth + 1, top + 1, Math.ceil(((halfWidth * 2 - 2) * e.hp) / e.maxHp), 3)
     }
     for (const s of g.shots) {
+      if (!this.reducedMotion.matches) impact(c, s)
+      if (!this.reducedMotion.matches && (s.source === 'F' || s.source === 'A')) muzzle(c, s)
+      if (s.source === 'H') continue // Airstrikes already have ground markers.
+      if (s.source === 'E' && !this.reducedMotion.matches) {
+        flame(c, s)
+        continue
+      }
       if (s.source === 'G') {
         c.fillStyle = s.color
         for (const side of [-1, 1]) {
@@ -635,8 +616,11 @@ class Battle extends Phaser.Scene {
       c.beginPath()
       c.moveTo(s.x, s.y)
       c.lineTo(s.tx, s.ty)
-      c.lineWidth = 3
+      c.lineWidth = s.source === 'E' ? 6 : 3
       c.strokeStyle = s.color
+      c.stroke()
+      c.lineWidth = 1
+      c.strokeStyle = '#fffde6'
       c.stroke()
     }
     if (this.pointer && !this.inspecting && !this.finished && !this.paused) {
@@ -650,7 +634,7 @@ class Battle extends Phaser.Scene {
       c.fill()
       c.stroke()
       c.globalAlpha = 0.75
-      sprite(c, figure(this.selected.id), x - 16, y - 20, 2)
+      c.drawImage(figure(this.selected.id), x - 17, y - 20)
       c.globalAlpha = 1
     }
     const ready = g.phase === 'ready' || g.phase === 'reward'

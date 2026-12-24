@@ -581,3 +581,52 @@ body:has(#battle:not([hidden])) { align-items: start; }
   #message { margin-bottom: 2px; font-size: 44px; }
   #toReport { margin-top: 6px; }
 }
+
+.squad-picker .picker-buttons:has(.sound-mode) {
+  grid-template-columns: 1fr auto auto;
+}
+#battle footer .sound-mode,
+.squad-picker .picker-buttons .sound-mode {
+  min-width: 52px;
+  padding-inline: 6px;
+  color: #a7e5b7;
+  font-size: 21px;
+}
+#battle footer {
+  flex-wrap: wrap;
+}
+.sound-mode::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  background: currentColor;
+  clip-path: polygon(0 30%, 36% 30%, 80% 0, 80% 100%, 36% 70%, 0 70%);
+}
+
+#mixer {
+  width: min(390px, 94vw);
+  padding: 20px;
+  background: #171e30;
+  color: #fff1cc;
+  border: 3px solid #95816c;
+  border-radius: 10px;
+  font-size: 26px;
+}
+#mixer::backdrop { background: #080c1ace; }
+#mixer h2 { font-size: 34px; line-height: 1; color: #ffde87; margin: 0 0 18px; }
+#mixer label, #mixer form > div {
+  display: flex;
+  justify-content: space-between;
+}
+#mixer input {
+  width: 100%;
+  margin: 0 0 12px;
+  height: 44px;
+  accent-color: #72dfad;
+}
+#mixer output { color: #a7e5b7; }
+#mixer button { min-height: 44px; }
+#closeMixer { background: #216754; border-color: #61b997; }
