@@ -253,10 +253,10 @@ test('a new run starts with an empty ledger', () => {
   expect(game.stats.defenders).toHaveLength(1)
 })
 
-// The outcomes were taken from v0.9.0, before anything was recorded.
+// The outcomes were taken from v0.10.0 with every copy set to First, now the default.
 test.each([
-  [2, 'lost', 0, 56, 15],
-  [6, 'won', 15, 4, 0],
+  [2, 'lost', 0, 48, 15],
+  [6, 'won', 15, 41, 0],
 ] as const)(
   'recording leaves a run with %i defenders unchanged',
   (count, phase, lives, gold, livesLost) => {

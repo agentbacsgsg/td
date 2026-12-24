@@ -33,11 +33,12 @@ test.each<[Targeting, number]>([['first', 1], ['last', 3], ['strongest', 2], ['w
   },
 )
 
-test('an unset copy keeps attacking the earliest spawn', () => {
+test('a new copy targets the enemy furthest along, not the earliest spawn', () => {
   const enemies = [enemyAt(100, 40), enemyAt(140, 60), enemyAt(80, 10)]
   const game = battle(['A'], enemies)
+  expect(game.towers[0].targeting).toBe('first')
   game.update(tick)
-  expect(hurt(enemies)).toEqual([0])
+  expect(hurt(enemies)).toEqual([1])
 })
 
 test('shields count toward strength', () => {
@@ -80,11 +81,11 @@ test('each copy keeps its mode through upgrades and waves', () => {
   game.place(112, 96)
   game.place(160, 96)
   const [one, two] = game.towers
-  expect([one.targeting, two.targeting]).toEqual(['default', 'default'])
+  expect([one.targeting, two.targeting]).toEqual(['first', 'first'])
   game.setTargeting(one, 'weakest')
   game.upgrade(one)
   game.startWave()
-  expect([one.targeting, two.targeting]).toEqual(['weakest', 'default'])
+  expect([one.targeting, two.targeting]).toEqual(['weakest', 'first'])
 })
 
 test('mode changes need a deployed defender and a live run', () => {
@@ -96,5 +97,5 @@ test('mode changes need a deployed defender and a live run', () => {
     game.phase = phase
     expect(game.setTargeting(tower, 'last')).toBe(false)
   }
-  expect(tower.targeting).toBe('default')
+  expect(tower.targeting).toBe('first')
 })

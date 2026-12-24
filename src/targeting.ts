@@ -1,6 +1,5 @@
 export const targetingModes = ['first', 'last', 'strongest', 'weakest'] as const
-// Until the player picks a mode, a copy attacks the enemy that spawned earliest.
-export type Targeting = (typeof targetingModes)[number] | 'default'
+export type Targeting = (typeof targetingModes)[number]
 
 type Candidate = { hp: number; shield: number }
 
@@ -10,7 +9,6 @@ export function orderTargets<T extends Candidate>(
   mode: Targeting,
   progress: (enemy: T) => number,
 ): T[] {
-  if (mode === 'default') return [...enemies]
   const ranked = enemies.map((enemy) => ({
     enemy,
     progress: progress(enemy),

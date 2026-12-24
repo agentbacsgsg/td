@@ -30,11 +30,23 @@ The last spawn of waves two and four is a boss. A boss speeds up at half health,
 
 ## Targeting
 
-The player can set each deployed copy to attack the first, last, strongest or weakest enemy in range. Until then it attacks the earliest spawn. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. See [targeting](../src/targeting.ts).
+Each deployed copy attacks the first, last, strongest or weakest enemy in range. A new copy starts on first, one mode is always active and choosing the active mode again changes nothing. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. A v0.10.0 save with a copy whose mode was never chosen still loads, and that copy targets first. See [targeting](../src/targeting.ts).
 
 ## Selling
 
 Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts only after 0.7 s without another press on Sell. The request lapses 4 s after the first press, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
+
+## Placing and selecting
+
+Defenders need 32 board units between them, so a click or tap closer than that to one selects the nearest instead of building. A mouse builds with one click. A touch that could build but lands within about 22 CSS px of a defender shows the defender's ghost and asks for a second tap at the same spot. The second tap counts only after 0.7 s without another. Any other action, or 4 s, drops the request. For 0.7 s after a tap closes the panel, another tap on the same spot does not build, so the rest of a double tap buys nothing. See [tap](../src/tap.ts).
+
+## Double taps
+
+When something that covered the battle closes, the rest of a double tap or double click does nothing. This follows a reward choice, Resume or Play again on the board, Resume run, Start run in the squad picker, a cancelled Restart and a tap that closes the reward list on a phone, unless it lands on a disabled button. For 0.7 s from that moment clicks on battle controls are dropped. Pressing during that time does not lengthen it. Pause and keyboard activation are never held back. On the board nothing is built during that time, though a defender can still be selected and the panel closed. See [panel](../src/panel.ts).
+
+## Phone screens
+
+A landscape screen up to 500 px high shows the board and lineup on the left and the stats, wave information, details, Start wave, Pause, speed and Restart on the right. A portrait screen up to 560 px wide is one column with Pause, speed and Restart at the bottom. In both, the page does not scroll during a battle: a selected defender's details scroll inside their own panel, and the run report sits below the battle. Upgrade, Sell and Done keep their places when waves and labels change. In landscape, a selected defender's panel takes the room of the reward and enemy information until Done, with the four target choices in one row; screens up to 340 px high keep the enemy list above the board. Portrait screens under 700 px high have 44 px Upgrade, Sell and Done buttons with the target choices directly below them; where the panel is too low for the whole row, it says that there is more below. There the save warning takes one line and screen readers still get its full text. The open reward list closes on Escape or a tap outside it, and that tap does nothing else, except on Pause. Battle controls are at least 44 px. A disabled Upgrade says why. Lineup buttons show first names and keep full names as their labels. The squad picker shows at least one whole card at 568×320 and 320×568.
 
 ## Run statistics
 

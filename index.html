@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Briarwatch</title>
   </head>
   <body>
@@ -45,23 +45,25 @@
             </div>
           </div>
           <aside>
-            <div id="portrait"><canvas id="hero"></canvas></div>
-            <div class="row">
-              <span id="name"></span>
-              <strong><canvas id="price"></canvas><span id="cost"></span></strong>
+            <div id="details">
+              <div id="portrait"><canvas id="hero"></canvas></div>
+              <div class="row">
+                <span id="name"></span>
+                <strong><canvas id="price"></canvas><span id="cost"></span></strong>
+              </div>
+              <p id="role"></p>
+              <div id="training" hidden>
+                <div id="priority" role="status"></div>
+                <div id="targeting" role="group" aria-label="Target priority"></div>
+                <button id="upgrade"><span id="upgradeLabel"></span><span id="upgradeWhy"></span></button>
+                <button id="sell"></button>
+                <button id="deploy">Done</button>
+                <div id="upgradeInfo"></div>
+              </div>
+              <div id="stats"></div>
+              <div id="ability"></div>
+              <div class="hint" id="hint" role="status"></div>
             </div>
-            <p id="role"></p>
-            <div id="training" hidden>
-              <div id="priority" role="status"></div>
-              <div id="targeting" role="group" aria-label="Target priority"></div>
-              <button id="upgrade"></button>
-              <button id="sell"></button>
-              <button id="deploy">Done</button>
-              <div id="upgradeInfo"></div>
-            </div>
-            <div id="stats"></div>
-            <div id="ability"></div>
-            <div class="hint" id="hint" role="status"></div>
             <button id="start"></button>
           </aside>
         </section>

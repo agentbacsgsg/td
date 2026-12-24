@@ -266,6 +266,25 @@ test.each(['', '{', 'null', '[]', '7', '{"version":1}', '{"version":1,"run":null
   (text) => expect(decodeRun(text)).toBeUndefined(),
 )
 
+test('a v0.10.0 save loads with its unchosen copies targeting first', () => {
+  const data = valid()
+  data.run.towers[0].targeting = 'default'
+  data.run.towers[1].targeting = 'last'
+  const saved = decodeRun(JSON.stringify(data))!
+  expect(saved.towers.map((tower) => tower.targeting)).toEqual(['first', 'last'])
+  const restored = Game.restore(saved)
+  expect(restored.towers.map((tower) => tower.targeting)).toEqual(['first', 'last'])
+  // Written back in the current form, under the same version.
+  expect(encodeRun(restored.snapshot())).not.toContain('default')
+  expect(JSON.parse(encodeRun(restored.snapshot())).version).toBe(1)
+})
+
+test.each(['nearest', 'Default', '', null, undefined, 0])('rejects the targeting mode %j', (mode) => {
+  const data = valid()
+  data.run.towers[0].targeting = mode
+  expect(decodeRun(JSON.stringify(data))).toBeUndefined()
+})
+
 function memory() {
   const items = new Map<string, string>()
   return {

@@ -8,6 +8,22 @@ export function tooSoon(previous: number, now: number) {
   return now - previous < pressGuard
 }
 
+// Guards the controls that an overlay or dialog has just uncovered, so that the rest of a double tap
+// presses nothing there.
+export class Shield {
+  private since = -Infinity
+
+  raise(time: number) {
+    this.since = time
+  }
+
+  // True if this click must do nothing. A detail of 0 means the keyboard made it, which always passes,
+  // and so does an exempt control. Blocked clicks do not lengthen the wait.
+  blocks({ time, detail, exempt = false }: { time: number; detail: number; exempt?: boolean }) {
+    return !exempt && !!detail && tooSoon(this.since, time)
+  }
+}
+
 // A held Enter or Space repeats its keydown. Only the first one may act.
 export function isHeldActivation({ key, repeat }: { key: string; repeat: boolean }) {
   return repeat && (key === 'Enter' || key === ' ')

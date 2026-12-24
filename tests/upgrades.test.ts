@@ -145,7 +145,8 @@ test('Stephen pulls enemies behind the rearmost target', () => {
 })
 
 test('Capri spreads her burn around a single-target hit', () => {
-  const { game, enemies } = attackers('E', [100, 40, 185])
+  // The one furthest along is hit. Its neighbour is 60 behind it and the last enemy 85.
+  const { game, enemies } = attackers('E', [100, 40, 15])
   game.update(tick)
   expect(enemies.map((enemy) => [enemy.hp, enemy.burn])).toEqual([[93, 3], [100, 3], [100, 0]])
   game.update(tick)
