@@ -494,3 +494,81 @@
   #routes button { gap: 8px; font-size: 21px; }
   #routes canvas { width: 44%; }
 }
+
+/* Phones: at least one whole card has to show. The queries match those in style.css. */
+@media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 560px) {
+  .squad-picker .picker-frame {
+    min-height: 0;
+    max-height: none;
+    height: calc(var(--screen-h) - var(--safe-top) - var(--safe-bottom) - 12px);
+    margin: 4px 6px 8px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .squad-picker .picker-title h1 { font-size: 27px; }
+  .squad-picker h2 { font-size: 19px; }
+  /* The group keeps its name for screen readers. */
+  .squad-picker .picker-roster-panel > h2 { display: none; }
+  .squad-picker .picker-roster { gap: 5px; padding: 4px 4px 8px; }
+  .squad-picker .picker-card { gap: 1px; padding: 3px 2px 4px; font-size: 19px; }
+  .squad-picker .picker-portrait { height: 48px; }
+  .squad-picker .picker-portrait canvas { height: 42px; }
+  .squad-picker .picker-cost { font-size: 16px; }
+  .squad-picker .picker-squad-panel { padding: 2px 3px 5px; }
+  .squad-picker .picker-squad-heading { margin-bottom: 3px; }
+  .squad-picker .picker-count { font-size: 19px; }
+  .squad-picker .picker-slots { gap: 3px; }
+  .squad-picker .picker-slot { height: 44px; padding: 0; }
+  .squad-picker .picker-details {
+    min-height: 0;
+    overflow-y: auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 3px 6px;
+  }
+  .squad-picker .picker-details canvas { display: none; }
+  .squad-picker .picker-role,
+  .squad-picker .picker-stats,
+  .squad-picker .picker-ability { margin-top: 2px; font-size: 12px; }
+  .squad-picker .picker-message { min-height: 0; margin: 0 0 3px; font-size: 12px; }
+  .squad-picker .picker-buttons { gap: 4px; }
+  .squad-picker .picker-buttons button { padding: 2px 10px; font-size: 22px; }
+
+  #atlas {
+    width: min(920px, calc(100vw - var(--safe-left) - var(--safe-right) - 12px));
+    max-height: calc(var(--screen-h) - var(--safe-top) - var(--safe-bottom) - 12px);
+    padding: 8px;
+  }
+  #atlas h2 { margin: 0 0 6px; font-size: 28px; }
+  #routes { gap: 6px; margin-bottom: 8px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .squad-picker .picker-frame {
+    grid-template:
+      "title title" auto
+      "roster squad" auto
+      "roster details" minmax(0, 1fr)
+      "roster actions" auto / minmax(0, 1fr) clamp(190px, 34%, 300px);
+  }
+  .squad-picker .picker-roster { --picker-columns: 4; }
+  .squad-picker .picker-slots { --picker-columns: 3; }
+  .squad-picker .picker-title h1 { font-size: 30px; }
+  #routes { grid-template-columns: repeat(3, 1fr); }
+  #routes button { display: block; padding: 4px; font-size: 20px; }
+  #routes canvas { width: 100%; margin: 0; }
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  .squad-picker .picker-frame {
+    grid-template:
+      "title" auto
+      "roster" minmax(0, 1fr)
+      "details" auto
+      "squad" auto
+      "actions" auto / minmax(0, 1fr);
+  }
+  .squad-picker .picker-details { max-height: max(68px, 17vh); }
+  .squad-picker .picker-slots { --picker-columns: 6; }
+  #mapChoice { font-size: 17px; }
+}
+@media (orientation: portrait) and (max-width: 359px) {
+  .squad-picker .picker-title h1 { font-size: 22px; }
+}

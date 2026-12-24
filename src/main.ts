@@ -10,6 +10,7 @@ import { summarize } from './stats'
 import { renderReport } from './report'
 import { Confirmation, copyName, isHeldActivation, tooSoon } from './panel'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
+import { BoardTaps } from './tap'
 import './style.css'
 
 const el = (id: string) => document.getElementById(id)!
@@ -142,6 +143,7 @@ class Battle extends Phaser.Scene {
   private selected!: Character
   private inspecting?: Tower
   private sale = new Confirmation()
+  private taps = new BoardTaps()
   private upgradedAt = -Infinity
   private store = new RunStore(() => window.localStorage)
   private saver = new RunSaver(this.store)
@@ -209,7 +211,15 @@ class Battle extends Phaser.Scene {
     const { rewards } = this.run
     const inventory = el('inventory')
     inventory.hidden = !rewards.length
-    inventory.querySelector('summary')!.textContent = rewards.length ? '✦ ' + rewards.map(r => r.name).join(' · ') : ''
+    // Small screens have room for the count only.
+    const names = document.createElement('span')
+    names.className = 'names'
+    names.textContent = rewards.length ? '✦ ' + rewards.map(r => r.name).join(' · ') : ''
+    const count = document.createElement('span')
+    count.className = 'count'
+    count.setAttribute('aria-hidden', 'true')
+    count.textContent = '✦ ' + rewards.length
+    inventory.querySelector('summary')!.replaceChildren(names, count)
     inventory.querySelector('div')!.replaceChildren(...rewards.map(r => {
       const row = document.createElement('div')
       row.textContent = r.name + ' · ' + r.description
@@ -225,8 +235,9 @@ class Battle extends Phaser.Scene {
       const title = document.createElement('span')
       title.textContent = reward.name
       card.append(title, reward.description)
-      card.onclick = () => {
+      card.onclick = (event) => {
         if (!g.chooseReward(reward.id)) return
+        this.taps.dismiss(event.timeStamp)
         this.loot.close()
         this.showRewards()
         this.select(this.selected, this.inspecting)
@@ -294,9 +305,11 @@ class Battle extends Phaser.Scene {
     const keyboard = focused?.matches(':focus-visible')
     if (tower !== this.inspecting) {
       this.upgradedAt = -Infinity
-      el('battle').style.minHeight = ''
+      this.releaseHeights()
+      el('details').scrollTop = 0
     }
     this.cancelSale()
+    this.taps.cancel()
     this.inspecting = tower
     this.showSellLabel()
     for (const option of el('targeting').querySelectorAll('button')) {
@@ -309,7 +322,7 @@ class Battle extends Phaser.Scene {
       const next = upgradeFor(tower)
       el('upgradeInfo').textContent = !next ? 'Maximum level reached'
         : tower.level === 1 ? 'Next · ' + stats(this.run.effectiveStats(next.unit)) : next.unit.ability
-      button('upgrade').textContent = next ? 'Upgrade · ' + next.cost + ' gold' : 'Max level'
+      write('upgradeLabel', next ? 'Upgrade · ' + next.cost + ' gold' : 'Max level')
     }
     this.selected = unit
     this.until = 0
@@ -328,6 +341,61 @@ class Battle extends Phaser.Scene {
       const item = el('lineup').querySelector<HTMLElement>('[data-id="' + unit.id + '"]')
       item?.focus({ preventScroll: !keyboard })
     }
+  }
+
+  // An upgrade holds these so that the panel buttons stay put.
+  private releaseHeights() {
+    el('battle').style.minHeight = ''
+    el('training').style.minHeight = ''
+  }
+
+  // Board units under a pointer, and CSS px per unit.
+  private locate(p: Phaser.Input.Pointer) {
+    const rect = this.game.canvas.getBoundingClientRect()
+    const event = 'changedTouches' in p.event ? p.event.changedTouches[0] : p.event
+    if (!event) return
+    const scale = rect.width / 800
+    return { point: { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale }, scale }
+  }
+
+  private get tapContext() {
+    return this.run.wave + ' ' + this.run.phase + ' ' + this.selected.id
+  }
+
+  // The ghost of a defender about to be placed, with its range.
+  private drawGhost(x: number, y: number) {
+    const c = this.surface
+    const valid = this.run.canPlace(x, y, this.selected)
+    c.beginPath()
+    c.arc(x, y, this.run.effectiveStats(this.selected).range, 0, 2 * Math.PI)
+    c.fillStyle = valid ? '#d8ffcd45' : '#ff504736'
+    c.strokeStyle = valid ? '#edffcd' : '#b93638'
+    c.lineWidth = 2
+    c.fill()
+    c.stroke()
+    c.globalAlpha = 0.75
+    sprite(c, figure(this.selected.id), x - 16, y - 20, 2)
+    c.globalAlpha = 1
+  }
+
+  // On the board, where a small screen cannot push it out of view.
+  private drawQuestion(x: number, y: number) {
+    const c = this.surface
+    // About 15 CSS px however small the board is.
+    const size = Math.round(Math.max(22, 15 * 800 / (this.game.canvas.clientWidth || 800)))
+    c.save()
+    c.font = size + "px 'Jersey 10', monospace"
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    const text = 'Tap again to build here'
+    const half = c.measureText(text).width / 2 + 8
+    const left = Math.min(800 - half, Math.max(half, x))
+    const middle = y > 80 ? y - 28 - size : y + 28 + size
+    c.fillStyle = '#101422e6'
+    c.fillRect(left - half, middle - size * 0.7, half * 2, size * 1.4)
+    c.fillStyle = '#ffe488'
+    c.fillText(text, left, middle)
+    c.restore()
   }
 
   create() {
@@ -361,6 +429,18 @@ class Battle extends Phaser.Scene {
     this.setupMaps()
     this.setupTargeting()
     this.setupSelling()
+    // Anything done outside the board drops a pending second tap.
+    el('battle').addEventListener('pointerdown', (e) => {
+      if (e.target !== this.game.canvas) this.taps.cancel()
+    }, true)
+    // The board is sized by the screen, so follow it through resizes and rotation.
+    const resized = () => {
+      this.releaseHeights()
+      this.taps.cancel()
+      this.scale.refresh()
+    }
+    new ResizeObserver(resized).observe(el('board'))
+    window.addEventListener('resize', resized)
     const choose = () => {
       this.saver.end()
       show('picker')
@@ -380,6 +460,7 @@ class Battle extends Phaser.Scene {
     }, true)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.cancelSale()
+      this.taps.cancel()
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
         const { towers } = this.run
@@ -402,38 +483,44 @@ class Battle extends Phaser.Scene {
     this.surface.imageSmoothingEnabled = false
     this.add.image(0, 0, 'board').setOrigin(0)
     const aim = (p: Phaser.Input.Pointer) => {
-      const rect = this.game.canvas.getBoundingClientRect()
-      const event = "changedTouches" in p.event ? p.event.changedTouches[0] : p.event
-      if (!event) return
-      this.pointer = {
-        x: Math.round((event.clientX - rect.left) * 50 / rect.width) * 16,
-        y: Math.round((event.clientY - rect.top) * 30 / rect.height) * 16,
-      }
+      const at = this.locate(p)
+      if (!at) return
+      // Builds snap to a grid of 16 units.
+      this.pointer = { x: Math.round(at.point.x / 16) * 16, y: Math.round(at.point.y / 16) * 16 }
+      return at
     }
     this.input.on('pointermove', aim)
     this.input.on('gameout', () => (this.pointer = undefined))
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (el('battle').hidden || this.loot.open || this.paused || this.finished || !p.leftButtonDown()) return
-      aim(p)
-      const { x, y } = this.pointer!
-      const target = this.run.towers.find(t => Math.hypot(t.x - x, t.y - y) < 20)
-      if (target) {
-        this.select(target.unit, target)
-        return
+      const at = aim(p)
+      if (!at) return
+      const action = this.taps.press<Tower>(
+        { ...at, spot: this.pointer!, touch: p.wasTouch, time: p.event.timeStamp },
+        {
+          towers: this.run.towers,
+          inspecting: !!this.inspecting,
+          canBuild: ({ x, y }) => this.run.canPlace(x, y, this.selected),
+          context: this.tapContext,
+        },
+      )
+      if (p.wasTouch) this.pointer = undefined
+      if (action.kind === 'select') this.select(action.tower.unit, action.tower)
+      else if (action.kind === 'close') this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
+      else if (action.kind === 'ask') {
+        this.until = 0
+        el('details').scrollTop = 0
+      } else if (action.kind === 'build') {
+        const ok = this.run.place(action.spot.x, action.spot.y, this.selected)
+        this.notice = ok
+          ? this.selected.name + ' deployed!'
+          : this.run.gold < this.selected.cost
+            ? 'Earn more gold by defeating slimes.'
+            : 'Choose open ground away from the path and defenders.'
+        this.until = this.time.now + 1500
+        // The notice is at the top of the details, which may be scrolled.
+        el('details').scrollTop = 0
       }
-      if (this.inspecting) {
-        this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
-        return
-      }
-      const ok = this.run.place(x, y, this.selected)
-      this.notice = ok
-        ? this.selected.name + ' deployed!'
-        : this.run.gold < this.selected.cost
-          ? 'Earn more gold by defeating slimes.'
-          : 'Choose open ground away from the path and defenders.'
-      this.until = this.time.now + 1500
-      if (!p.wasTouch) return
-      this.pointer = undefined
     })
     button('deploy').onclick = () => this.select(this.run.squad.find(unit => unit.id === this.selected.id)!)
     button('upgrade').onclick = (event) => {
@@ -442,6 +529,9 @@ class Battle extends Phaser.Scene {
       const focused = document.activeElement === button('upgrade')
       // Text below the buttons can get shorter. Holding the height stops the page from scrolling.
       el('battle').style.minHeight = el('battle').offsetHeight + 'px'
+      // The same for a panel that scrolls on its own, as on phones.
+      const details = el('details')
+      if (details.scrollHeight > details.clientHeight) el('training').style.minHeight = el('training').offsetHeight + 'px'
       if (!this.run.upgrade(tower)) return
       this.upgradedAt = event.timeStamp
       this.select(tower.unit, tower)
@@ -456,6 +546,7 @@ class Battle extends Phaser.Scene {
     button('pause').onclick = () => {
       this.paused = !this.paused
       this.cancelSale()
+      this.taps.cancel()
     }
     button('reset').onclick = () => {
       if (
@@ -465,7 +556,9 @@ class Battle extends Phaser.Scene {
       )
         choose()
     }
-    button('again').onclick = () => {
+    button('again').onclick = (event) => {
+      // This button covers the board, so the rest of a double tap must not build there.
+      this.taps.dismiss(event.timeStamp)
       if (this.paused) this.paused = false
       else choose()
     }
@@ -507,6 +600,7 @@ class Battle extends Phaser.Scene {
     el('board').setAttribute('aria-label', map.name + ' battlefield')
     // A request left over from the last run is dropped without a message.
     this.sale.cancel()
+    this.taps = new BoardTaps()
     this.clearReport()
     el('inventory').removeAttribute('open')
     this.showRewards()
@@ -520,12 +614,17 @@ class Battle extends Phaser.Scene {
         const icon = document.createElement('canvas')
         portrait(icon, unit.id)
         const label = document.createElement('span')
+        label.className = 'who'
         label.textContent = unit.name
+        // Narrow screens show the first name only. The button keeps the full one as its label.
+        const short = document.createElement('span')
+        short.className = 'short'
+        short.textContent = unit.name.split(' ')[0]
         const price = document.createElement('b')
         price.textContent = String(unit.cost)
         const key = document.createElement('kbd')
         key.textContent = String(i + 1)
-        item.append(icon, label, price, key)
+        item.append(icon, label, short, price, key)
         return item
       }),
     )
@@ -544,6 +643,7 @@ class Battle extends Phaser.Scene {
     const g = this.run
     if (!this.paused && !this.finished) g.update(Math.min(delta, 100) / 1000, this.speed)
     if (this.sale.lapse(performance.now(), g.phase)) this.showCancelled()
+    this.taps.lapse(performance.now(), this.tapContext)
     if (g.phase === 'reward' && !this.loot.open) this.offerRewards()
     // A new phase is saved at once, which also removes the save as soon as a run ends.
     if (g.phase !== this.savedPhase || performance.now() >= this.saveAt) this.saveRun()
@@ -638,19 +738,11 @@ class Battle extends Phaser.Scene {
       c.strokeStyle = s.color
       c.stroke()
     }
-    if (this.pointer && !this.inspecting && !this.finished && !this.paused) {
-      const { x, y } = this.pointer
-      const valid = g.canPlace(x, y, this.selected)
-      c.beginPath()
-      c.arc(x, y, g.effectiveStats(this.selected).range, 0, 2 * Math.PI)
-      c.fillStyle = valid ? '#d8ffcd45' : '#ff504736'
-      c.strokeStyle = valid ? '#edffcd' : '#b93638'
-      c.lineWidth = 2
-      c.fill()
-      c.stroke()
-      c.globalAlpha = 0.75
-      sprite(c, figure(this.selected.id), x - 16, y - 20, 2)
-      c.globalAlpha = 1
+    const asked = this.taps.pending
+    const ghost = asked ?? this.pointer
+    if (ghost && !this.inspecting && !this.finished && !this.paused) {
+      this.drawGhost(ghost.x, ghost.y)
+      if (asked) this.drawQuestion(asked.x, asked.y)
     }
     const ready = g.phase === 'ready' || g.phase === 'reward'
     if (this.inspecting) {
@@ -658,6 +750,11 @@ class Battle extends Phaser.Scene {
       const locked = this.paused || this.finished || this.loot.open
       button('sell').disabled = locked
       button('upgrade').disabled = locked || !next || g.gold < next.cost
+      // A disabled button says why. Max level is already its whole label.
+      write('upgradeWhy', !next ? ''
+        : this.finished ? 'Run over'
+        : this.paused ? 'Paused'
+        : g.gold < next.cost ? 'Need ' + (next.cost - g.gold) + ' more gold' : '')
       for (const option of el('targeting').querySelectorAll('button')) option.disabled = locked
     }
     el('hint').hidden = !!this.inspecting
@@ -688,6 +785,8 @@ class Battle extends Phaser.Scene {
       'hint',
       this.finished
         ? 'The battle has ended.'
+        : asked
+          ? 'Tap again to build here.'
         : time < this.until
           ? this.notice
           : g.gold < this.selected.cost

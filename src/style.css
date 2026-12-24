@@ -2,8 +2,19 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --screen-h: 100vh;
+}
+@supports (height: 100dvh) {
+  :root { --screen-h: 100dvh; }
+}
 body {
   margin: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   color: #fff1cc;
   background: radial-gradient(ellipse at 45% 40%, #27384a, #101422 80%);
   min-height: 100svh;
@@ -330,12 +341,6 @@ h2 {
     min-height: 44px;
   }
 }
-@media (max-width: 460px) {
-  #lineup span {
-    display: none;
-  }
-}
-
 #modifier {
   display: flex;
   gap: 12px;
@@ -471,6 +476,16 @@ h2 {
   /* Room for two lines, so a longer label does not change the button size. */
   #upgrade, #sell, #deploy { height: 60px; line-height: 1; }
 }
+/* One line each, so the reason fits without making the button taller. */
+#upgrade { line-height: 1; padding-block: 2px; }
+#training #upgrade { padding-block: 2px; }
+#upgradeWhy { display: block; font: 12px/1 system-ui; }
+#upgradeWhy:empty { display: none; }
+/* Held heights must not stretch the rows. */
+#training { align-content: start; }
+/* Only phones lay the details out as their own scrolling box. */
+#details { display: contents; }
+#lineup .short, #inventory .count { display: none; }
 /* The panel buttons must stay under the finger while levels and labels change. */
 #upgrade, #sell, #deploy { touch-action: manipulation; }
 #battle { overflow-anchor: none; }
@@ -580,4 +595,301 @@ body:has(#battle:not([hidden])) { align-items: start; }
 @media (max-width: 480px) {
   #message { margin-bottom: 2px; font-size: 44px; }
   #toReport { margin-top: 6px; }
+}
+
+/*
+ * Phones. The battle fits one screen: landscape ones are short, portrait ones narrow.
+ * The same two queries are used in picker.css.
+ */
+@media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 560px) {
+  main { width: 100%; padding: 0; }
+  #home canvas { max-height: calc(var(--screen-h) - 16px); object-fit: contain; }
+  #battle {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    height: calc(var(--screen-h) - var(--safe-top) - var(--safe-bottom));
+    padding: 4px 6px;
+  }
+  #battle > :not(dialog) { min-width: 0; min-height: 0; margin: 0; }
+  #battle header { grid-area: header; flex-wrap: wrap; justify-content: space-between; gap: 2px 4px; }
+  #battle .stat {
+    flex: none;
+    gap: 3px;
+    padding: 0 3px;
+    border-width: 2px;
+    box-shadow: none;
+    font-size: 18px;
+  }
+  #battle .stat canvas { width: 14px; }
+  #modifier { grid-area: modifier; flex-wrap: wrap; line-height: 1.1; }
+  #battle #modifier { gap: 0 6px; padding: 2px 4px; }
+  #battle #buff { font-size: 18px; }
+  #battle #buffInfo { font-size: 12px; }
+  /* The strip above the panel keeps its height from wave to wave, so the buttons below stay put. */
+  #foes { grid-area: foes; line-height: 1; align-content: center; }
+  #battle #foes { gap: 2px 8px; min-height: 34px; font-size: 16px; }
+  #foes span { gap: 3px; }
+  #foes canvas { height: 16px; }
+  #battle #saveNote { grid-area: note; font-size: 12px; line-height: 1.2; }
+
+  #battle aside {
+    grid-area: aside;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+    padding: 4px 5px;
+    box-shadow: inset 0 2px #ffffff10;
+  }
+  /* Scrolls by itself. The shadow at the bottom edge shows that there is more below. */
+  #details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background:
+      linear-gradient(#23283e00, #23283e 70%) bottom / 100% 24px no-repeat local,
+      linear-gradient(#ffe48800, #ffe48866) bottom / 100% 10px no-repeat scroll;
+  }
+  #details > * { flex: none; }
+  #battle #portrait, #battle #role { display: none; }
+  /* Notices come first, where they can be seen. */
+  #battle #hint { order: -1; grid-column: auto; min-height: 0; padding: 0; border: 0; font-size: 13px; line-height: 1.25; }
+  #battle .row { flex: none; justify-content: space-between; gap: 6px; font-size: 22px; line-height: 1; }
+  #battle .row strong { font-size: 20px; gap: 3px; }
+  #battle strong canvas { width: 15px; }
+  #name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #stats, #ability { line-height: 1.25; }
+  #battle #start { flex: none; min-height: 44px; padding: 2px 4px; font-size: 22px; box-shadow: 0 3px #aa5936; }
+
+  /* The buttons that spend and close come first, so they show without scrolling. */
+  #training { gap: 4px; padding: 0; border: 0; }
+  #upgrade { order: 1; }
+  #sell { order: 2; }
+  #deploy { order: 3; }
+  #upgradeInfo { order: 4; }
+  #priority { order: 5; }
+  #targeting { order: 6; }
+  #priority, #upgradeInfo { font-size: 13px; line-height: 1.25; }
+  /* Two lines are kept, so that a new mode does not move the choices. */
+  #priority { min-height: 2.5em; }
+  #battle #upgrade, #battle #sell, #battle #deploy {
+    min-width: 0;
+    min-height: 44px;
+    padding: 1px 2px;
+    line-height: 1;
+    font-size: 19px;
+    box-shadow: none;
+  }
+  #battle #targeting { gap: 4px; }
+  #battle #targeting button { min-width: 0; min-height: 44px; padding: 2px; font-size: 19px; box-shadow: none; }
+
+  #battle #lineup { grid-area: lineup; gap: 4px; }
+  #battle #lineup button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0;
+    border-width: 2px;
+    font-size: 15px;
+    line-height: 0.9;
+    box-shadow: none;
+  }
+  #lineup .who, #lineup kbd { display: none; }
+  /* A long name may run into the gap. Cutting it off would hide which defender it is. */
+  #lineup .short { display: block; white-space: nowrap; font-size: 14px; }
+  #battle #lineup b { font-size: 15px; line-height: 0.9; }
+  #battle #lineup canvas { width: 26px; }
+
+  #battle #inventory { grid-area: rewards; font-size: 17px; }
+  #inventory summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 48px;
+    padding: 0;
+    list-style: none;
+    background: #302940;
+    border: 2px solid #766082;
+    border-radius: 6px;
+  }
+  #inventory summary::-webkit-details-marker { display: none; }
+  #inventory .names {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #inventory .count { display: inline; }
+  /* The list opens over the battle instead of pushing the controls away. */
+  #inventory[open] > div {
+    position: fixed;
+    z-index: 5;
+    left: calc(var(--safe-left) + 6px);
+    bottom: calc(var(--safe-bottom) + 60px);
+    width: min(420px, calc(100% - 12px));
+    max-height: 55vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 2px 10px 8px;
+    background: #1b2036;
+    border: 2px solid #b4945c;
+    border-radius: 8px;
+  }
+
+  #battle footer { grid-area: footer; gap: 4px; }
+  #battle footer span { display: none; }
+  #battle footer button {
+    flex: 1;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 2px;
+    font-size: 20px;
+    box-shadow: inset 0 2px #ffffff10;
+  }
+
+  /* Sits below the first screen, where the page can scroll to it. */
+  #battle #report {
+    position: absolute;
+    top: 100%;
+    left: 6px;
+    right: 6px;
+    width: auto;
+    margin-bottom: 8px;
+  }
+
+  #battle #message { margin: 0; font-size: 36px; }
+  #battle #overlay button { min-height: 44px; margin-top: 6px; padding: 2px 14px; font-size: 22px; }
+
+  #loot {
+    width: min(760px, calc(100vw - var(--safe-left) - var(--safe-right) - 12px));
+    max-height: calc(var(--screen-h) - var(--safe-top) - var(--safe-bottom) - 12px);
+    padding: 8px;
+  }
+  #loot h2 { margin: 0 0 6px; font-size: 30px; }
+  #loot #vanquished { font-size: 18px; }
+  #loot .lootNote { margin-top: 6px; font-size: 12px; line-height: 1.3; }
+  #loot #offers { gap: 6px; }
+  #loot #offers button { min-height: 48px; padding: 6px; font-size: 13px; line-height: 1.3; }
+  #loot #offers span { margin-bottom: 2px; font-size: 22px; }
+  #saved { padding: 12px; }
+  #saved h2 { margin-bottom: 0; font-size: 30px; }
+}
+
+/* Landscape: the board and the lineup on the left, everything else in a column on the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #battle {
+    --side: clamp(196px, 31vw, 300px);
+    --board-w: min(
+      100vw - var(--safe-left) - var(--safe-right) - var(--side) - 16px,
+      (var(--screen-h) - var(--safe-top) - var(--safe-bottom) - 64px) * 5 / 3
+    );
+    grid-template-columns: calc(var(--board-w) - 48px) 44px minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'board board header'
+      'board board modifier'
+      'board board foes'
+      'board board note'
+      'board board aside'
+      'lineup rewards footer';
+    padding-inline: max(6px, var(--safe-left)) max(6px, var(--safe-right));
+  }
+  body:has(#battle:not([hidden])) { padding-inline: 0; }
+  #battle h1 { display: none; }
+  #battle section { display: contents; }
+  #board { grid-area: board; align-self: center; }
+  #battle:has(#inventory[hidden]) #lineup { grid-column: 1 / 3; }
+  #battle #modifier { flex-direction: column; }
+
+  #training { grid-template-columns: 1fr 1fr; }
+  #priority, #upgradeInfo { grid-column: 1 / -1; }
+  #battle #upgrade { grid-column: 1 / -1; height: 48px; }
+  #battle #sell, #battle #deploy { height: 44px; }
+  #targeting { grid-template-columns: 1fr 1fr; }
+
+  /* Cost in the corner, to keep the row low. */
+  #battle #lineup button { position: relative; }
+  #battle #lineup b { position: absolute; top: 2px; right: 3px; font-size: 14px; text-shadow: 0 1px #000, 0 0 3px #000; }
+
+  #loot #offers { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* The shortest screens have spare height on the left and none on the right, so the enemy list moves over. */
+@media (orientation: landscape) and (max-height: 340px) {
+  #battle {
+    --board-w: min(
+      100vw - var(--safe-left) - var(--safe-right) - var(--side) - 16px,
+      (var(--screen-h) - var(--safe-top) - var(--safe-bottom) - 88px) * 5 / 3
+    );
+    grid-template-areas:
+      'foes foes header'
+      'board board modifier'
+      'board board note'
+      'board board aside'
+      'lineup rewards footer';
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  /* One line, even for a boss wave, so the column does not move. */
+  #battle #foes { min-height: 0; gap: 2px 6px; font-size: 15px; }
+  /* Keeps Upgrade, Sell and Done in view together. */
+  #battle aside { padding-block: 2px; }
+  #battle .row { font-size: 19px; }
+  #battle .row strong { font-size: 18px; }
+  #details, #training { gap: 3px; }
+  #battle #upgrade { height: 44px; }
+}
+
+/* Portrait: one column, with Pause, speed and Restart along the bottom. */
+@media (orientation: portrait) and (max-width: 560px) {
+  #battle {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'header header'
+      'modifier modifier'
+      'foes foes'
+      'note note'
+      'section section'
+      'lineup lineup'
+      'rewards footer';
+    padding-bottom: 8px;
+  }
+  #battle:has(#inventory[hidden]) footer { grid-column: 1 / -1; }
+  #battle h1 { width: auto; margin: 0 auto 0 0; font-size: 26px; }
+  #battle section { grid-area: section; display: flex; flex-direction: column; gap: 6px; }
+  /* A short screen shrinks the board before it squeezes out the panel. */
+  #board { flex: none; align-self: center; width: min(100%, (var(--screen-h) - 330px) * 5 / 3); }
+  #battle aside { flex: 1; min-height: 104px; }
+
+  #battle #modifier { flex-wrap: nowrap; }
+  #training { grid-template-columns: 1.4fr 1fr 1fr; }
+  #priority, #upgradeInfo, #targeting { grid-column: 1 / -1; }
+  #battle #upgrade, #battle #sell, #battle #deploy { height: 58px; }
+  #battle #upgrade { font-size: 18px; }
+  #targeting { grid-template-columns: repeat(4, 1fr); }
+  #priority { min-height: 0; }
+  /* Above the lineup, which sits over the footer here. */
+  #inventory[open] > div { bottom: calc(var(--safe-bottom) + 126px); }
+}
+@media (orientation: portrait) and (max-width: 359px) {
+  #battle h1 { display: none; }
+  #battle header { justify-content: space-around; }
+}
+/* Tall portrait phones have room for the portrait. */
+@media (orientation: portrait) and (max-width: 560px) and (min-height: 700px) {
+  #battle aside:has(#training[hidden]) #portrait { display: block; flex: 0 0 min(160px, 18vh); min-height: 64px; }
+  #battle aside:has(#training[hidden]) #hint { order: -2; }
 }

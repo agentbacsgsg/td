@@ -36,6 +36,14 @@ Each deployed copy attacks the first, last, strongest or weakest enemy in range.
 
 Selling a deployed copy returns 70% of the gold spent on it, including its own upgrades, rounded down. The rate is provisional. The panel shows the refund and asks for confirmation. The confirming press counts only after 0.7 s without another press on Sell. The request lapses 4 s after the first press, on Escape, on pause or when the game phase changes. A held key acts once. Upgrade, Sell and Done keep their places at every level. The space opens up at once. Charges, slicks and burns already in play finish normally.
 
+## Placing and selecting
+
+Defenders need 32 board units between them, so a click or tap closer than that to one selects the nearest instead of building. A mouse builds with one click. A touch that could build but lands within about 22 CSS px of a defender shows the defender's ghost and asks for a second tap at the same spot. The second tap counts only after 0.7 s without another. Any other action, or 4 s, drops the request. The rest of a double tap does not build after a tap closes the panel or after Resume or a reward choice leaves the board. See [tap](../src/tap.ts).
+
+## Phone screens
+
+A landscape screen up to 500 px high shows the board and lineup on the left and the stats, wave information, details, Start wave, Pause, speed and Restart on the right. A portrait screen up to 560 px wide is one column with Pause, speed and Restart at the bottom. In both, the page does not scroll during a battle: a selected defender's details scroll inside their own panel, and the run report sits below the battle. Upgrade, Sell and Done keep their places when waves and labels change. Battle controls are at least 44 px. A disabled Upgrade says why. Lineup buttons show first names and keep full names as their labels. The squad picker shows at least one whole card at 568×320 and 320×568.
+
 ## Run statistics
 
 Victory and defeat both show a report below the battlefield with run totals and one entry per deployed copy, sold copies included. See [stats](../src/stats.ts).
