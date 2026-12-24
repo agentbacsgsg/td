@@ -280,9 +280,7 @@ class Battle extends Phaser.Scene {
       const target = event.target as Element
       // A player may need Pause at once.
       const exempt = !!target.closest('#pause')
-      if (this.shield.blocks({ time: event.timeStamp, detail: event.detail, exempt })) {
-        this.taps.dismiss(event.timeStamp)
-      } else {
+      if (!this.shield.blocks({ time: event.timeStamp, detail: event.detail, exempt })) {
         // A tap outside the floating reward list only closes it, except that Pause also acts.
         if (!event.detail || el('inventory').contains(target) || !this.closeRewardList()) return
         this.uncover(event.timeStamp)
@@ -480,6 +478,8 @@ class Battle extends Phaser.Scene {
     // Anything done outside the board drops a pending second tap.
     el('battle').addEventListener('pointerdown', (e) => {
       if (e.target !== this.game.canvas) this.taps.cancel()
+      // A disabled button sends no click, so the floating reward list is closed here.
+      if ((e.target as Element).closest('button:disabled')) this.closeRewardList()
     }, true)
     // The board is sized by the screen, so follow it through resizes and rotation.
     const resized = () => {
@@ -544,11 +544,9 @@ class Battle extends Phaser.Scene {
     this.input.on('gameout', () => (this.pointer = undefined))
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (el('battle').hidden || this.loot.open || !p.leftButtonDown()) return
-      // Touches on the board make no click, so the reward list and the shield are handled here too.
+      // Touches on the board make no click, so the reward list is handled here too.
       if (this.closeRewardList()) return this.uncover(p.event.timeStamp)
       if (this.paused || this.finished) return
-      // Keeps the buttons' wait going. The board has its own rules in BoardTaps.
-      this.shield.blocks({ time: p.event.timeStamp, detail: 1 })
       const at = aim(p)
       if (!at) return
       const action = this.taps.press<Tower>(

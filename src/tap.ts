@@ -39,8 +39,10 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 export class BoardTaps {
   private confirm = new Confirmation()
   private held?: { spot: Point; point: Point }
-  // A touch that closed something must not buy with the second half of a double tap.
-  private dismissed?: { time: number; point?: Point }
+  // What has just closed must not let the second half of a double tap buy. An overlay that left the
+  // board and a panel closed by a tap are timed apart, so that neither cuts the other's wait short.
+  private uncovered = -Infinity
+  private closed?: { time: number; point: Point }
 
   // The spot waiting for a second tap.
   get pending() {
@@ -59,15 +61,14 @@ export class BoardTaps {
     }
     if (board.inspecting) {
       this.cancel()
-      this.dismissed = { time: tap.time, point: tap.point }
+      this.closed = { time: tap.time, point: tap.point }
       return { kind: 'close' }
     }
     // The rest of a double tap or double click must not buy. An overlay that left the board shields all
     // of it. Closing the panel shields only the place that was touched.
-    const { dismissed } = this
-    if (dismissed && tooSoon(dismissed.time, tap.time) &&
-      (!dismissed.point || (tap.touch && near(dismissed.point)))) {
-      dismissed.time = tap.time
+    const { closed } = this
+    if (tooSoon(this.uncovered, tap.time) ||
+      (closed && tap.touch && tooSoon(closed.time, tap.time) && near(closed.point))) {
       return { kind: 'ignore' }
     }
     // A mouse is precise enough to buy with one click.
@@ -92,7 +93,7 @@ export class BoardTaps {
   // For a button that sat over the board and has just gone away.
   dismiss(time: number) {
     this.cancel()
-    this.dismissed = { time }
+    this.uncovered = time
   }
 
   // Drops a request that has run out or whose context changed.

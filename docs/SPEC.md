@@ -38,11 +38,11 @@ Selling a deployed copy returns 70% of the gold spent on it, including its own u
 
 ## Placing and selecting
 
-Defenders need 32 board units between them, so a click or tap closer than that to one selects the nearest instead of building. A mouse builds with one click. A touch that could build but lands within about 22 CSS px of a defender shows the defender's ghost and asks for a second tap at the same spot. The second tap counts only after 0.7 s without another. Any other action, or 4 s, drops the request. The rest of a double tap does not build after a tap closes the panel. See [tap](../src/tap.ts).
+Defenders need 32 board units between them, so a click or tap closer than that to one selects the nearest instead of building. A mouse builds with one click. A touch that could build but lands within about 22 CSS px of a defender shows the defender's ghost and asks for a second tap at the same spot. The second tap counts only after 0.7 s without another. Any other action, or 4 s, drops the request. For 0.7 s after a tap closes the panel, another tap on the same spot does not build, so the rest of a double tap buys nothing. See [tap](../src/tap.ts).
 
 ## Double taps
 
-When something that covered the battle closes, the rest of a double tap or double click does nothing. This follows a reward choice, Resume or Play again on the board, Resume run, Start run in the squad picker, a cancelled Restart and a tap that closes the reward list on a phone. For 0.7 s clicks on battle controls are dropped, and each dropped one restarts the wait. Pause and keyboard activation are never held back. On the board nothing is built during that time, though a defender can still be selected and the panel closed. See [panel](../src/panel.ts).
+When something that covered the battle closes, the rest of a double tap or double click does nothing. This follows a reward choice, Resume or Play again on the board, Resume run, Start run in the squad picker, a cancelled Restart and a tap that closes the reward list on a phone, unless it lands on a disabled button. For 0.7 s from that moment clicks on battle controls are dropped. Pressing during that time does not lengthen it. Pause and keyboard activation are never held back. On the board nothing is built during that time, though a defender can still be selected and the panel closed. See [panel](../src/panel.ts).
 
 ## Phone screens
 

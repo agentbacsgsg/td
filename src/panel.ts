@@ -18,11 +18,9 @@ export class Shield {
   }
 
   // True if this click must do nothing. A detail of 0 means the keyboard made it, which always passes,
-  // and so does an exempt control. A blocked click restarts the wait.
+  // and so does an exempt control. Blocked clicks do not lengthen the wait.
   blocks({ time, detail, exempt = false }: { time: number; detail: number; exempt?: boolean }) {
-    if (exempt || !detail || !tooSoon(this.since, time)) return false
-    this.since = Math.max(this.since, time)
-    return true
+    return !exempt && !!detail && tooSoon(this.since, time)
   }
 }
 

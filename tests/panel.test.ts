@@ -93,12 +93,10 @@ test.each([1, 2])('a click with detail %i is blocked until the guard has passed'
   expect(raised().blocks({ time: 1000 + pressGuard, detail })).toBe(false)
 })
 
-test('a blocked click restarts the wait, and a passing one does not', () => {
+test('a blocked click does not restart the wait', () => {
   const shield = raised()
-  expect(shield.blocks({ time: 1600, detail: 1 })).toBe(true)
-  expect(shield.blocks({ time: 2200, detail: 1 })).toBe(true)
-  expect(shield.blocks({ time: 2200 + pressGuard, detail: 1 })).toBe(false)
-  expect(shield.blocks({ time: 2201 + pressGuard, detail: 1 })).toBe(false)
+  expect(shield.blocks({ time: 999 + pressGuard, detail: 1 })).toBe(true)
+  expect(shield.blocks({ time: 1000 + pressGuard, detail: 1 })).toBe(false)
 })
 
 test('a press that happened before the shield went up is blocked and does not shorten it', () => {

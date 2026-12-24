@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { confirmLifetime, pressGuard } from '../src/panel'
+import { confirmLifetime, pressGuard, Shield } from '../src/panel'
 import { Game } from '../src/simulation'
 import { BoardTaps, slipReach, spacing, type Board, type BoardTap } from '../src/tap'
 
@@ -123,8 +123,8 @@ test('no question where building is not possible', () => {
 test('closing the panel does not buy, and nor does the rest of a double tap', () => {
   const taps = new BoardTaps()
   expect(taps.press(tap(200, 0), board({ inspecting: true }))).toEqual({ kind: 'close' })
-  expect(taps.press(tap(200, 200), board())).toEqual({ kind: 'ignore' })
-  expect(taps.press(tap(200, 200 + pressGuard), board())).toMatchObject({ kind: 'build' })
+  expect(taps.press(tap(200, pressGuard - 1), board())).toEqual({ kind: 'ignore' })
+  expect(taps.press(tap(200, pressGuard), board())).toMatchObject({ kind: 'build' })
 })
 
 test('closing the panel does not slow down a tap elsewhere or a mouse', () => {
@@ -140,8 +140,8 @@ test('a dismissed overlay shields the whole board from the rest of a double clic
   taps.dismiss(0)
   const click = (time: number) => taps.press(tap(200, time, { touch: false }), board())
   expect(click(200)).toEqual({ kind: 'ignore' })
-  expect(click(800)).toEqual({ kind: 'ignore' })
-  expect(click(800 + pressGuard)).toMatchObject({ kind: 'build' })
+  expect(click(pressGuard - 1)).toEqual({ kind: 'ignore' })
+  expect(click(pressGuard)).toMatchObject({ kind: 'build' })
 })
 
 test('a dismissed overlay shields the whole board from the rest of a double tap', () => {
@@ -149,5 +149,31 @@ test('a dismissed overlay shields the whole board from the rest of a double tap'
   taps.dismiss(0)
   expect(taps.press(tap(200, 200), board())).toEqual({ kind: 'ignore' })
   expect(taps.press(tap(0, 250), board())).toMatchObject({ kind: 'select' })
-  expect(taps.press(tap(200, 200 + pressGuard), board())).toMatchObject({ kind: 'build' })
+  expect(taps.press(tap(200, pressGuard), board())).toMatchObject({ kind: 'build' })
+})
+
+test('pressing every 450 ms does not stretch the wait, for buttons or for the board', () => {
+  const times = [450, 900, 1350]
+  const shield = new Shield()
+  shield.raise(0)
+  expect(times.map((time) => shield.blocks({ time, detail: 1 }))).toEqual([true, false, false])
+
+  const overlay = new BoardTaps()
+  overlay.dismiss(0)
+  const panel = new BoardTaps()
+  panel.press(tap(200, 0), board({ inspecting: true }))
+  for (const taps of [overlay, panel]) {
+    expect(times.map((time) => taps.press(tap(200, time), board()).kind)).toEqual(['ignore', 'build', 'build'])
+  }
+})
+
+test('closing the panel does not cut short the wait after an overlay', () => {
+  const taps = new BoardTaps()
+  taps.dismiss(0)
+  expect(taps.press(tap(0, 200), board())).toMatchObject({ kind: 'select' })
+  expect(taps.press(tap(200, 300), board({ inspecting: true }))).toEqual({ kind: 'close' })
+  expect(taps.press(tap(-200, pressGuard - 1), board())).toEqual({ kind: 'ignore' })
+  // The closed spot keeps its own wait.
+  expect(taps.press(tap(200, 299 + pressGuard), board())).toEqual({ kind: 'ignore' })
+  expect(taps.press(tap(200, 300 + pressGuard), board())).toMatchObject({ kind: 'build' })
 })
