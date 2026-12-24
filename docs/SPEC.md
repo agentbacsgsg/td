@@ -42,7 +42,7 @@ Defenders need 32 board units between them, so a click or tap closer than that t
 
 ## Phone screens
 
-A landscape screen up to 500 px high shows the board and lineup on the left and the stats, wave information, details, Start wave, Pause, speed and Restart on the right. A portrait screen up to 560 px wide is one column with Pause, speed and Restart at the bottom. In both, the page does not scroll during a battle: a selected defender's details scroll inside their own panel, and the run report sits below the battle. Upgrade, Sell and Done keep their places when waves and labels change. Battle controls are at least 44 px. A disabled Upgrade says why. Lineup buttons show first names and keep full names as their labels. The squad picker shows at least one whole card at 568×320 and 320×568.
+A landscape screen up to 500 px high shows the board and lineup on the left and the stats, wave information, details, Start wave, Pause, speed and Restart on the right. A portrait screen up to 560 px wide is one column with Pause, speed and Restart at the bottom. In both, the page does not scroll during a battle: a selected defender's details scroll inside their own panel, and the run report sits below the battle. Upgrade, Sell and Done keep their places when waves and labels change. In landscape, a selected defender's panel takes the room of the reward and enemy information until Done, with the four target choices in one row; screens up to 340 px high keep the enemy list above the board. Battle controls are at least 44 px. A disabled Upgrade says why. Lineup buttons show first names and keep full names as their labels. The squad picker shows at least one whole card at 568×320 and 320×568.
 
 ## Run statistics
 

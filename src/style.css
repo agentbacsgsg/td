@@ -818,13 +818,44 @@ body:has(#battle:not([hidden])) { align-items: start; }
   #priority, #upgradeInfo { grid-column: 1 / -1; }
   #battle #upgrade { grid-column: 1 / -1; height: 48px; }
   #battle #sell, #battle #deploy { height: 44px; }
-  #targeting { grid-template-columns: 1fr 1fr; }
+  /* One row, so that the choices fit under Upgrade, Sell and Done. Longer words get wider buttons. */
+  #targeting { order: 4; container-type: inline-size; }
+  #battle #targeting { grid-template-columns: repeat(4, auto); gap: 1px; }
+  #battle #targeting button { min-width: 44px; padding: 2px 0; border-width: 2px; font-size: 13px; }
+  @container (min-width: 208px) {
+    #battle #targeting button { font-size: 17px; }
+  }
+  /* The choices come before the text about them, so that they show without scrolling. */
+  #upgradeInfo { order: 6; }
 
   /* Cost in the corner, to keep the row low. */
   #battle #lineup button { position: relative; }
   #battle #lineup b { position: absolute; top: 2px; right: 3px; font-size: 14px; text-shadow: 0 1px #000, 0 0 3px #000; }
 
   #loot #offers { grid-template-columns: repeat(3, 1fr); }
+
+  /* A selected defender's buttons take the height of the wave information. */
+  #battle:has(#training:not([hidden])) {
+    grid-template-areas: 'board board header' 'board board note' 'board board aside' 'lineup rewards footer';
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  /* Clipped, not removed, so that Done does not make the status be announced again. */
+  #battle:has(#training:not([hidden])) #modifier {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* The shortest screens keep the enemy list, which is above the board there. */
+  @media not all and (max-height: 340px) {
+    #battle:has(#training:not([hidden])) #foes { display: none; }
+  }
 }
 
 /* The shortest screens have spare height on the left and none on the right, so the enemy list moves over. */
@@ -842,10 +873,14 @@ body:has(#battle:not([hidden])) { align-items: start; }
       'lineup rewards footer';
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   }
+  #battle:has(#training:not([hidden])) {
+    grid-template-areas: 'foes foes header' 'board board note' 'board board aside' 'lineup rewards footer';
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
   /* One line, even for a boss wave, so the column does not move. */
   #battle #foes { min-height: 0; gap: 2px 6px; font-size: 15px; }
   /* Keeps Upgrade, Sell and Done in view together. */
-  #battle aside { padding-block: 2px; }
+  #battle aside { padding: 2px 1px; }
   #battle .row { font-size: 19px; }
   #battle .row strong { font-size: 18px; }
   #details, #training { gap: 3px; }
