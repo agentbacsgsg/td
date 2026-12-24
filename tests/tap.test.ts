@@ -135,6 +135,15 @@ test('closing the panel does not slow down a tap elsewhere or a mouse', () => {
   expect(taps.press(tap(200, 1100, { touch: false }), board())).toMatchObject({ kind: 'build' })
 })
 
+test('a dismissed overlay shields the whole board from the rest of a double click', () => {
+  const taps = new BoardTaps()
+  taps.dismiss(0)
+  const click = (time: number) => taps.press(tap(200, time, { touch: false }), board())
+  expect(click(200)).toEqual({ kind: 'ignore' })
+  expect(click(800)).toEqual({ kind: 'ignore' })
+  expect(click(800 + pressGuard)).toMatchObject({ kind: 'build' })
+})
+
 test('a dismissed overlay shields the whole board from the rest of a double tap', () => {
   const taps = new BoardTaps()
   taps.dismiss(0)

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Confirmation, copyName, isHeldActivation, tooSoon } from '../src/panel'
+import { Confirmation, copyName, isHeldActivation, pressGuard, Shield, tooSoon } from '../src/panel'
 import { Game } from '../src/simulation'
 import { summarize } from '../src/stats'
 
@@ -74,6 +74,49 @@ test('presses closer together than the guard count once', () => {
   expect(tooSoon(-Infinity, 0)).toBe(false)
   expect(tooSoon(1000, 1699)).toBe(true)
   expect(tooSoon(1000, 1700)).toBe(false)
+})
+
+function raised(at = 1000) {
+  const shield = new Shield()
+  shield.raise(at)
+  return shield
+}
+
+test('a shield that was never raised blocks nothing', () => {
+  expect(new Shield().blocks({ time: 0, detail: 1 })).toBe(false)
+})
+
+// A double click reports a detail of 2.
+test.each([1, 2])('a click with detail %i is blocked until the guard has passed', (detail) => {
+  expect(raised().blocks({ time: 1000, detail })).toBe(true)
+  expect(raised().blocks({ time: 1000 + pressGuard - 1, detail })).toBe(true)
+  expect(raised().blocks({ time: 1000 + pressGuard, detail })).toBe(false)
+})
+
+test('a blocked click restarts the wait, and a passing one does not', () => {
+  const shield = raised()
+  expect(shield.blocks({ time: 1600, detail: 1 })).toBe(true)
+  expect(shield.blocks({ time: 2200, detail: 1 })).toBe(true)
+  expect(shield.blocks({ time: 2200 + pressGuard, detail: 1 })).toBe(false)
+  expect(shield.blocks({ time: 2201 + pressGuard, detail: 1 })).toBe(false)
+})
+
+test('a press that happened before the shield went up is blocked and does not shorten it', () => {
+  const shield = raised()
+  expect(shield.blocks({ time: 900, detail: 1 })).toBe(true)
+  expect(shield.blocks({ time: 999 + pressGuard, detail: 1 })).toBe(true)
+})
+
+test('keyboard activation always passes and leaves the wait alone', () => {
+  const shield = raised()
+  expect(shield.blocks({ time: 1100, detail: 0 })).toBe(false)
+  expect(shield.blocks({ time: 1000 + pressGuard, detail: 1 })).toBe(false)
+})
+
+test('an exempt control, such as Pause, is never blocked', () => {
+  const shield = raised()
+  expect(shield.blocks({ time: 1000, detail: 1, exempt: true })).toBe(false)
+  expect(shield.blocks({ time: 1100, detail: 1 })).toBe(true)
 })
 
 test.each([

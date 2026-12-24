@@ -62,13 +62,16 @@ export class BoardTaps {
       this.dismissed = { time: tap.time, point: tap.point }
       return { kind: 'close' }
     }
+    // The rest of a double tap or double click must not buy. An overlay that left the board shields all
+    // of it. Closing the panel shields only the place that was touched.
+    const { dismissed } = this
+    if (dismissed && tooSoon(dismissed.time, tap.time) &&
+      (!dismissed.point || (tap.touch && near(dismissed.point)))) {
+      dismissed.time = tap.time
+      return { kind: 'ignore' }
+    }
     // A mouse is precise enough to buy with one click.
     if (tap.touch) {
-      const { dismissed } = this
-      if (dismissed && tooSoon(dismissed.time, tap.time) && (!dismissed.point || near(dismissed.point))) {
-        dismissed.time = tap.time
-        return { kind: 'ignore' }
-      }
       if (this.held && (near(this.held.point) || near(this.held.spot))) {
         const { spot } = this.held
         if (this.confirm.press(tap.time, board.context) === 'waiting') return { kind: 'ignore' }

@@ -8,7 +8,7 @@ import { RunSaver, RunStore } from './save'
 import { targetingModes, type Targeting } from './targeting'
 import { summarize } from './stats'
 import { renderReport } from './report'
-import { Confirmation, copyName, isHeldActivation, tooSoon } from './panel'
+import { Confirmation, copyName, isHeldActivation, Shield, tooSoon } from './panel'
 import { drawIcons, landscape, figure, portrait, sprite } from './art'
 import { BoardTaps } from './tap'
 import './style.css'
@@ -144,6 +144,7 @@ class Battle extends Phaser.Scene {
   private inspecting?: Tower
   private sale = new Confirmation()
   private taps = new BoardTaps()
+  private shield = new Shield()
   private upgradedAt = -Infinity
   private store = new RunStore(() => window.localStorage)
   private saver = new RunSaver(this.store)
@@ -161,8 +162,17 @@ class Battle extends Phaser.Scene {
   }
 
   private showSaveWarning(failed: boolean) {
-    const text = failed ? 'Saving is unavailable in this browser. Closing the page will lose this run.' : ''
-    if (el('saveNote').textContent !== text) el('saveNote').textContent = text
+    const note = el('saveNote')
+    if (note.hasChildNodes() === failed) return
+    const full = document.createElement('span')
+    full.className = 'full'
+    full.textContent = 'Saving is unavailable in this browser. Closing the page will lose this run.'
+    // Short screens show one line. Screen readers still get the full text.
+    const short = document.createElement('span')
+    short.className = 'short'
+    short.setAttribute('aria-hidden', 'true')
+    short.textContent = 'Not saved: closing loses this run.'
+    note.replaceChildren(...(failed ? [full, short] : []))
   }
 
   private offerResume(enter: () => void) {
@@ -237,7 +247,7 @@ class Battle extends Phaser.Scene {
       card.append(title, reward.description)
       card.onclick = (event) => {
         if (!g.chooseReward(reward.id)) return
-        this.taps.dismiss(event.timeStamp)
+        this.uncover(event.timeStamp)
         this.loot.close()
         this.showRewards()
         this.select(this.selected, this.inspecting)
@@ -245,7 +255,42 @@ class Battle extends Phaser.Scene {
       }
       return card
     }))
+    this.closeRewardList()
     this.loot.showModal()
+  }
+
+  // Something over the battle has just closed, so the rest of a double tap must press nothing.
+  private uncover(time: number) {
+    this.shield.raise(time)
+    this.taps.dismiss(time)
+  }
+
+  // On phones the open reward list floats over the controls. True if it did, and is now closed.
+  private closeRewardList() {
+    const inventory = el('inventory')
+    const list = inventory.querySelector('div')!
+    if (!inventory.hasAttribute('open') || getComputedStyle(list).position !== 'fixed') return false
+    inventory.removeAttribute('open')
+    return true
+  }
+
+  private setupShield() {
+    // Capture phase, so that a swallowed click reaches no control.
+    el('battle').addEventListener('click', (event) => {
+      const target = event.target as Element
+      // A player may need Pause at once.
+      const exempt = !!target.closest('#pause')
+      if (this.shield.blocks({ time: event.timeStamp, detail: event.detail, exempt })) {
+        this.taps.dismiss(event.timeStamp)
+      } else {
+        // A tap outside the floating reward list only closes it, except that Pause also acts.
+        if (!event.detail || el('inventory').contains(target) || !this.closeRewardList()) return
+        this.uncover(event.timeStamp)
+        if (exempt) return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+    }, true)
   }
 
   private showSellLabel() {
@@ -408,6 +453,8 @@ class Battle extends Phaser.Scene {
       // Focus only lands on a visible, enabled button, so draw these before the next frame does.
       this.showOverlay()
       this.showStart()
+      // A double tap on the button that led here must not go on to press anything.
+      this.uncover(performance.now())
       // A reward dialog returns focus to where it was. Start is disabled under it, so use the lineup.
       const target = this.paused ? button('again')
         : this.run.phase === 'reward' ? el('lineup').querySelector('button')!
@@ -429,6 +476,7 @@ class Battle extends Phaser.Scene {
     this.setupMaps()
     this.setupTargeting()
     this.setupSelling()
+    this.setupShield()
     // Anything done outside the board drops a pending second tap.
     el('battle').addEventListener('pointerdown', (e) => {
       if (e.target !== this.game.canvas) this.taps.cancel()
@@ -459,7 +507,10 @@ class Battle extends Phaser.Scene {
       if (isHeldActivation(e)) e.preventDefault()
     }, true)
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.cancelSale()
+      if (e.key === 'Escape') {
+        this.cancelSale()
+        this.closeRewardList()
+      }
       this.taps.cancel()
       if (el('battle').hidden || this.loot.open || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key.toLowerCase() === 'e' && !e.repeat && !this.paused && !this.finished) {
@@ -492,7 +543,12 @@ class Battle extends Phaser.Scene {
     this.input.on('pointermove', aim)
     this.input.on('gameout', () => (this.pointer = undefined))
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (el('battle').hidden || this.loot.open || this.paused || this.finished || !p.leftButtonDown()) return
+      if (el('battle').hidden || this.loot.open || !p.leftButtonDown()) return
+      // Touches on the board make no click, so the reward list and the shield are handled here too.
+      if (this.closeRewardList()) return this.uncover(p.event.timeStamp)
+      if (this.paused || this.finished) return
+      // Keeps the buttons' wait going. The board has its own rules in BoardTaps.
+      this.shield.blocks({ time: p.event.timeStamp, detail: 1 })
       const at = aim(p)
       if (!at) return
       const action = this.taps.press<Tower>(
@@ -555,10 +611,11 @@ class Battle extends Phaser.Scene {
         confirm('Restart and lose this run?')
       )
         choose()
+      else this.uncover(performance.now())
     }
     button('again').onclick = (event) => {
       // This button covers the board, so the rest of a double tap must not build there.
-      this.taps.dismiss(event.timeStamp)
+      this.uncover(event.timeStamp)
       if (this.paused) this.paused = false
       else choose()
     }
@@ -620,6 +677,8 @@ class Battle extends Phaser.Scene {
         const short = document.createElement('span')
         short.className = 'short'
         short.textContent = unit.name.split(' ')[0]
+        // Very narrow buttons set a long first name slightly smaller.
+        if (short.textContent.length > 7) short.classList.add('long')
         const price = document.createElement('b')
         price.textContent = String(unit.cost)
         const key = document.createElement('kbd')

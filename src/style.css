@@ -516,6 +516,8 @@ body:has(#battle:not([hidden])) { align-items: start; }
   margin-bottom: 8px;
 }
 #saveNote:empty { margin: 0; }
+/* The one-line wording is for short portrait screens. */
+#saveNote .short { display: none; }
 #saved {
   width: min(460px, 94vw);
   border: 3px solid #95816c;
@@ -923,6 +925,41 @@ body:has(#battle:not([hidden])) { align-items: start; }
   #battle h1 { display: none; }
   #battle header { justify-content: space-around; }
 }
+/* Short portrait screens have little room under the board. */
+@media (orientation: portrait) and (max-width: 560px) and (max-height: 699px) {
+  /* The save warning takes one line, so that Upgrade, Sell and Done stay whole. The full text is still read out. */
+  #saveNote .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #battle #saveNote .short { display: block; white-space: nowrap; }
+
+  /* Shorter buttons with the target choices directly after them, so that the choices show without scrolling. */
+  #battle aside { padding-block: 2px; gap: 2px; }
+  #details { container: panel / size; }
+  #details, #training { row-gap: 2px; }
+  #battle:has(#training:not([hidden])) .row { font-size: 19px; }
+  #battle #upgrade, #battle #sell, #battle #deploy { height: 44px; }
+  #battle #upgrade { font-size: 16px; }
+  #battle #sell { font-size: 18px; }
+  #targeting { order: 4; }
+  #upgradeInfo { order: 6; }
+  /* A panel too low for the whole row says so, and keeps the labels in the part that shows. */
+  @container panel (max-height: 110px) {
+    #battle:has(#training:not([hidden])) .row::after { content: 'More below ▾'; flex: none; font: 13px system-ui; color: #ffe294; }
+    #battle #targeting button { display: flex; justify-content: center; align-items: flex-start; }
+  }
+}
+
+/* The narrowest screens: a slightly smaller font keeps long labels inside their buttons. */
+@media (orientation: portrait) and (max-width: 359px) {
+  #battle #targeting { column-gap: 2px; }
+  #battle #targeting button { border-width: 2px; padding-inline: 0; }
+}
+@media (orientation: portrait) and (max-width: 359px), (orientation: landscape) and (max-height: 500px) and (max-width: 600px) {
+  #lineup .short.long { font-size: 11.5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+  #battle footer button { font-size: 18px; }
+}
+
 /* Tall portrait phones have room for the portrait. */
 @media (orientation: portrait) and (max-width: 560px) and (min-height: 700px) {
   #battle aside:has(#training[hidden]) #portrait { display: block; flex: 0 0 min(160px, 18vh); min-height: 64px; }
