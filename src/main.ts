@@ -88,7 +88,6 @@ function drawEffects(c: CanvasRenderingContext2D, game: Game) {
   }
 }
 const targetLabels: Record<Targeting, string> = {
-  default: 'earliest arrival',
   first: 'closest to the castle',
   last: 'furthest from the castle',
   strongest: 'most health and shield',
@@ -283,7 +282,7 @@ class Battle extends Phaser.Scene {
       option.textContent = mode[0].toUpperCase() + mode.slice(1)
       option.onclick = () => {
         const tower = this.inspecting
-        if (!this.paused && tower && this.run.setTargeting(tower, tower.targeting === mode ? 'default' : mode)) this.select(tower.unit, tower)
+        if (!this.paused && tower && tower.targeting !== mode && this.run.setTargeting(tower, mode)) this.select(tower.unit, tower)
       }
       return option
     }))

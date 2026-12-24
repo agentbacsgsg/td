@@ -37,7 +37,7 @@ const rewardId: Check = (v) => typeof v === 'string' && Object.keys(rewardBonus(
 const id = whole(1)
 
 const tower = shaped({
-  id, x: finite, y: finite, targeting: oneOf(['default', ...targetingModes]),
+  id, x: finite, y: finite, targeting: oneOf(targetingModes),
   cooldown: atLeastZero, reload: atLeastZero, volleys: whole(0, 5),
 })
 const defender = shaped({
@@ -111,9 +111,19 @@ export function encodeRun(snapshot: RunSnapshot): string {
   return JSON.stringify({ version: SAVE_VERSION, run: snapshot })
 }
 
+// v0.10.0 saved 'default' for a copy whose mode was never chosen. Such copies now target first.
+function upgradeTargeting(saved: unknown) {
+  const towers = (saved as { towers?: unknown } | null)?.towers
+  if (!Array.isArray(towers)) return
+  for (const entry of towers) {
+    if (entry?.targeting === 'default') entry.targeting = 'first'
+  }
+}
+
 export function decodeRun(text: string): RunSnapshot | undefined {
   try {
     const data = JSON.parse(text)
+    upgradeTargeting(data?.run)
     if (data?.version !== SAVE_VERSION || !run(data.run)) return
     return consistent(data.run) ? data.run : undefined
   } catch {

@@ -30,7 +30,7 @@ The last spawn of waves two and four is a boss. A boss speeds up at half health,
 
 ## Targeting
 
-The player can set each deployed copy to attack the first, last, strongest or weakest enemy in range. Until then it attacks the earliest spawn. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. See [targeting](../src/targeting.ts).
+Each deployed copy attacks the first, last, strongest or weakest enemy in range. A new copy starts on first, one mode is always active and choosing the active mode again changes nothing. First and last compare distance along the route. Strength is current health plus shield. Health ties go to the enemy furthest along, then the earliest spawn. Area attacks center on the chosen target and volleys fill their slots in the same order. A v0.10.0 save with a copy whose mode was never chosen still loads, and that copy targets first. See [targeting](../src/targeting.ts).
 
 ## Selling
 

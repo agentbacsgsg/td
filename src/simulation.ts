@@ -239,7 +239,7 @@ export class Game {
     if (!this.canPlace(x, y, unit)) return false
     this.gold -= unit.cost
     const id = this.nextTowerId++
-    this.towers.push({ id, spent: unit.cost, x, y, unit, level: 1, targeting: 'default', cooldown: 0, reload: 0, volleys: 0 })
+    this.towers.push({ id, spent: unit.cost, x, y, unit, level: 1, targeting: 'first', cooldown: 0, reload: 0, volleys: 0 })
     recordDeploy(this.stats, { id, unitId: unit.id, name: unit.name, cost: unit.cost })
     return true
   }
